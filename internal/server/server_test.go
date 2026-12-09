@@ -16,7 +16,7 @@ import (
 
 func newTestServer() *Server {
 	return New(config.Config{ListenAddr: "127.0.0.1:0", CheckDeadline: time.Second},
-		slog.New(slog.NewTextHandler(io.Discard, nil)))
+		slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 }
 
 func TestHealth(t *testing.T) {

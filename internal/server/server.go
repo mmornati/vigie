@@ -25,15 +25,21 @@ type Server struct {
 
 // New wires the routes. Only explicitly registered method+path pairs exist;
 // there is no documentation, debug or profiling endpoint.
-func New(cfg config.Config, log *slog.Logger) *Server {
+//
+// The check endpoint is registered only when an API with both a checker and
+// a verifier is given: it cannot exist without authentication.
+func New(cfg config.Config, log *slog.Logger, a *API) *Server {
 	s := &Server{cfg: cfg, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
+	if a != nil && a.Checker != nil && a.Verifier != nil {
+		s.mux.HandleFunc("POST /v1/check", newAPI(*a).handleCheck)
+	}
 	return s
 }
 
 // Handler returns the full middleware chain.
 func (s *Server) Handler() http.Handler {
-	return recoverer(s.log, securityHeaders(limitBody(s.mux)))
+	return recoverer(s.log, accessLog(s.log, securityHeaders(limitBody(s.mux))))
 }
 
 // Run serves until ctx is cancelled, then shuts down gracefully.
@@ -124,5 +130,48 @@ func recoverer(log *slog.Logger, next http.Handler) http.Handler {
 			}
 		}()
 		next.ServeHTTP(w, r)
+	})
+}
+
+type tokenIDKey struct{}
+
+// setTokenID records the authenticated token id for the access log.
+func setTokenID(r *http.Request, id string) {
+	if slot, ok := r.Context().Value(tokenIDKey{}).(*string); ok {
+		*slot = id
+	}
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// accessLog writes one line per request. It deliberately leaves out the
+// client address, the query, the body and the analysed URL: the log says
+// that a token was used, never what its holder looked at (plan 5.6).
+func accessLog(log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		start := time.Now()
+		var tokenID string
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		req := r.WithContext(context.WithValue(r.Context(), tokenIDKey{}, &tokenID))
+		next.ServeHTTP(sw, req)
+		// The pattern is a fixed string from the route table, never the path
+		// the client sent.
+		route := req.Pattern
+		if route == "" {
+			route = "unmatched"
+		}
+		log.Info("request", "route", route, "status", sw.status, "ms", time.Since(start).Milliseconds(), "token", tokenID)
 	})
 }

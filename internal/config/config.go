@@ -22,8 +22,11 @@ type Config struct {
 	// DenyIPs are extra addresses the fetcher must never contact, typically
 	// this server's own public addresses (plan 5.2).
 	DenyIPs []netip.Prefix
-	// DBPath is the SQLite file; empty disables the cache.
+	// DBPath is the SQLite file holding tokens and the cache. The server
+	// refuses to start without it; "vigie check" runs without.
 	DBPath string
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
 	// NetworksFile replaces the bundled (empty) known-network list.
 	NetworksFile string
 	// SMTPProbe enables the SMTP dialogue of signal S7. It needs outbound
@@ -58,6 +61,9 @@ func FromEnv() (Config, error) {
 	}
 	c.DenyIPs = deny
 	c.DBPath = os.Getenv("VIGIE_DB_PATH")
+	if c.TrustedProxies, err = netguard.ParseDenyList(os.Getenv("VIGIE_TRUSTED_PROXIES")); err != nil {
+		return Config{}, fmt.Errorf("VIGIE_TRUSTED_PROXIES: %w", err)
+	}
 	c.NetworksFile = os.Getenv("VIGIE_NETWORKS_FILE")
 	switch v := os.Getenv("VIGIE_SMTP_PROBE"); v {
 	case "", "off":

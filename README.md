@@ -25,9 +25,12 @@ The verdict itself is always computed by deterministic code.
 
 ## Status
 
-Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine works from the
-command line; the authenticated HTTP API, the browser extension and the optional LLM layer are not there yet.
-**There is no HTTP endpoint for checks until authentication ships with it.**
+Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine and the
+authenticated API work; the browser extension, the phone shortcuts and the optional LLM layer are not there yet.
+
+- [API](docs/API.md) — the endpoint, errors, limits, tokens
+- [Deployment](docs/DEPLOY.md) — checklist, Compose, Coolify
+- [Security policy](SECURITY.md)
 
 ## Try it
 
@@ -47,7 +50,8 @@ checks that could actually be run, and one line per signal. `-json` prints the r
 | `VIGIE_LISTEN_ADDR` | `:8080` | Address of the HTTP server |
 | `VIGIE_CHECK_DEADLINE_SECONDS` | `15` | Time limit for one analysis |
 | `VIGIE_DENY_IPS` | – | Extra addresses never contacted: **set it to the server's own public IPs** |
-| `VIGIE_DB_PATH` | – | SQLite file for the result cache (domain, result, dates; nothing about who asked) |
+| `VIGIE_DB_PATH` | `/data/vigie.db` in the image | SQLite file: token hashes and the result cache (site, result, dates; nothing about who asked). Required to serve |
+| `VIGIE_TRUSTED_PROXIES` | – | Networks of the reverse proxy in front, so the real client address is used |
 | `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 

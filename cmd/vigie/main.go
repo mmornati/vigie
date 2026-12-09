@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/data"
+	"github.com/mmornati/vigie/internal/auth"
 	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/config"
 	"github.com/mmornati/vigie/internal/i18n"
@@ -45,13 +46,15 @@ func run(args []string) int {
 		return serve()
 	case "check":
 		return checkCmd(args[1:])
+	case "token":
+		return tokenCmd(args[1:])
 	case "healthcheck":
 		return healthcheck()
 	case "version":
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|token add|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -63,14 +66,104 @@ func serve() int {
 		log.Error("invalid configuration", "error", err.Error())
 		return 2
 	}
+	// Tokens live in the database: without it nobody could be authenticated,
+	// so the server does not start at all.
+	if cfg.DBPath == "" {
+		log.Error("VIGIE_DB_PATH is required to serve")
+		return 2
+	}
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		log.Error("cannot open the database", "error", err.Error())
+		return 1
+	}
+	defer st.Close()
+	c, err := newChecker(cfg, st)
+	if err != nil {
+		log.Error("cannot build the checker", "error", err.Error())
+		return 1
+	}
+	api := &server.API{Checker: c, Verifier: &auth.Verifier{Store: st}, TrustedProxies: cfg.TrustedProxies}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting", "version", version)
-	if err := server.New(cfg, log).Run(ctx); err != nil {
+	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs))
+	if len(cfg.DenyIPs) == 0 {
+		log.Warn("VIGIE_DENY_IPS is empty: set it to this server's own public addresses")
+	}
+	if err := server.New(cfg, log, api).Run(ctx); err != nil {
 		log.Error("server stopped", "error", err.Error())
 		return 1
 	}
 	return 0
+}
+
+// tokenCmd manages the per-person API tokens. It is the only way to create
+// one: there is no HTTP endpoint for it.
+func tokenCmd(args []string) int {
+	const usage = "usage: vigie token add <name> | list | revoke <id>"
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, usage)
+		return 2
+	}
+	cfg, err := config.FromEnv()
+	if err != nil || cfg.DBPath == "" {
+		fmt.Fprintln(os.Stderr, "VIGIE_DB_PATH must point at the database")
+		return 2
+	}
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer st.Close()
+	ctx := context.Background()
+	switch {
+	case args[0] == "add" && len(args) == 2:
+		plain, rec, err := auth.Generate(args[1])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
+		if err := st.AddToken(ctx, rec); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "Token %s created for %q. It is shown once and cannot be recovered:\n", rec.ID, rec.Name)
+		fmt.Println(plain)
+		return 0
+	case args[0] == "list" && len(args) == 1:
+		list, err := st.ListTokens(ctx)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		for _, t := range list {
+			state, used := "active", t.LastUsedDay
+			if t.Revoked {
+				state = "revoked"
+			}
+			if used == "" {
+				used = "never"
+			}
+			fmt.Printf("%s  %-8s created %s  last used %-10s  %s\n", t.ID, state, t.Created.Format("2006-01-02"), used, t.Name)
+		}
+		return 0
+	case args[0] == "revoke" && len(args) == 2:
+		done, err := st.RevokeToken(ctx, args[1], time.Now())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if !done {
+			fmt.Fprintln(os.Stderr, "no active token with that id")
+			return 1
+		}
+		fmt.Println("revoked", args[1])
+		return 0
+	}
+	fmt.Fprintln(os.Stderr, usage)
+	return 2
 }
 
 // healthcheck lets the container health check run without a shell or curl.
@@ -98,11 +191,11 @@ func healthcheck() int {
 const registrantSalt = "vigie-registrant-v1"
 
 // newChecker builds the analysis pipeline from the configuration. The
-// returned function releases what it opened.
-func newChecker(cfg config.Config) (*check.Checker, func(), error) {
+// cache may be nil.
+func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 	rc, err := rdap.NewClient(data.RDAPBootstrap, registrantSalt)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	f := netguard.NewFetcher(netguard.Options{
 		Policy:    netguard.Policy{Extra: cfg.DenyIPs},
@@ -113,11 +206,11 @@ func newChecker(cfg config.Config) (*check.Checker, func(), error) {
 	list := data.Networks
 	if cfg.NetworksFile != "" {
 		if list, err = os.ReadFile(cfg.NetworksFile); err != nil {
-			return nil, nil, fmt.Errorf("VIGIE_NETWORKS_FILE: %w", err)
+			return nil, fmt.Errorf("VIGIE_NETWORKS_FILE: %w", err)
 		}
 	}
 	if c.Networks, err = networks.Parse(list); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	c.Mail = &mailcheck.Checker{DNS: net.DefaultResolver}
@@ -126,15 +219,10 @@ func newChecker(cfg config.Config) (*check.Checker, func(), error) {
 		c.MailProbes = true
 	}
 
-	closeFn := func() {}
-	if cfg.DBPath != "" {
-		st, err := store.Open(cfg.DBPath)
-		if err != nil {
-			return nil, nil, err
-		}
-		c.Cache, closeFn = st, func() { _ = st.Close() }
+	if cache != nil {
+		c.Cache = cache
 	}
-	return c, closeFn, nil
+	return c, nil
 }
 
 // checkCmd analyses one shop from the command line and prints the report.
@@ -152,12 +240,19 @@ func checkCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, "invalid configuration:", err)
 		return 2
 	}
-	c, closeFn, err := newChecker(cfg)
+	var cache *store.Store
+	if cfg.DBPath != "" {
+		if cache, err = store.Open(cfg.DBPath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer cache.Close()
+	}
+	c, err := newChecker(cfg, cache)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	defer closeFn()
 	rep, err := c.Check(context.Background(), fs.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "refused:", err)

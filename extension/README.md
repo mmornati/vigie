@@ -24,18 +24,33 @@ a signed package.
 Then open the extension's settings, enter the server address and the personal token you were given, and
 accept the permission request for that server.
 
-## Safari (not built yet)
+## Safari (macOS)
 
-Safari needs the extension wrapped in an app with Xcode. This has not been done or tested for
-Vigie; the steps Apple documents are:
+A build for macOS 12 or later is attached to each [release](https://github.com/mmornati/vigie/releases)
+as `Vigie-Safari-<version>-macos.zip`. It is signed locally only: no Apple developer certificate, not
+notarised.
 
+1. Unzip, move `Vigie.app` to Applications, then right-click it and choose *Open*.
+2. In Safari, Settings, Advanced: enable *Show features for web developers*. Then Settings, Developer:
+   enable *Allow unsigned extensions*. Safari turns this off again each time it quits.
+3. Safari, Settings, Extensions: enable Vigie, then enter the server address and your token.
+
+The build has been registered with Safari on one Mac; a full check from Safari has not been run yet.
+Safari does not support the `open_in_tab` option, so the settings page may open differently.
+
+To build it yourself (needs Xcode):
+
+```bash
+xcrun safari-web-extension-converter extension/ --project-location build/safari --app-name Vigie --macos-only --no-open --bundle-identifier io.github.mmornati.vigie
 ```
-xcrun safari-web-extension-converter extension/ --project-location build/safari --app-name Vigie
-```
 
-then build the generated project in Xcode and enable the extension in Safari's settings. On an
-iPhone, an app signed with a free Apple ID stops working after 7 days, so the Shortcut of
-[docs/MOBILE.md](../docs/MOBILE.md) remains the recommended way on iOS.
+The converter gives the app and its extension identifiers that differ in case; make the app's
+`PRODUCT_BUNDLE_IDENTIFIER` all lower case in the generated project before building, or the build fails.
+Strip the binaries (`strip -S -x`) and re-sign before sharing the app: a release build otherwise carries
+the paths of the machine that built it.
+
+There is no iPhone or iPad build. An app signed with a free Apple ID stops working there after 7 days, so
+the Shortcut of [docs/MOBILE.md](../docs/MOBILE.md) remains the way on iOS.
 
 ## Tests
 

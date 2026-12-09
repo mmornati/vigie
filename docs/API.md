@@ -38,6 +38,11 @@ Content-Type: application/json
 could actually be run: a result with low coverage is never `green`. Every signal is `hit`, `clear` or `unknown`.
 Messages are built by the server from fixed sentences; no text from the analysed site is passed through.
 
+When the optional model layer is on, the response also has `"model": {"decide": "ok", "extract": "not_needed",
+"truncated": false}` (each role is `ok`, `failed`, `budget_exhausted` or `not_needed`). A signal raised only by
+a model's unquoted answer carries `"probable": true` in `params`, and its message says so. A model can add a
+`hit`; it can never remove one.
+
 | Status | `error` | Meaning |
 |---|---|---|
 | 400 | `invalid_request` | Body is not the expected JSON |

@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,5 +72,101 @@ func TestSMTPProbeSettings(t *testing.T) {
 	t.Setenv("VIGIE_SMTP_PROBE", "maybe")
 	if _, err := FromEnv(); err == nil {
 		t.Error("unknown probe mode accepted")
+	}
+}
+
+func setRole(t *testing.T, role string, provider, model, base, key string) {
+	t.Helper()
+	t.Setenv("VIGIE_"+role+"_PROVIDER", provider)
+	t.Setenv("VIGIE_"+role+"_MODEL", model)
+	t.Setenv("VIGIE_"+role+"_BASE_URL", base)
+	t.Setenv("VIGIE_"+role+"_API_KEY", key)
+}
+
+func TestModelLayerIsOffByDefault(t *testing.T) {
+	setRole(t, "DECIDE", "", "", "", "")
+	setRole(t, "EXTRACT", "", "", "", "")
+	c, err := FromEnv()
+	if err != nil || c.Decide.Enabled() || c.Extract.Enabled() {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+	if c.DecideThreshold != 0.85 || c.LLMTimeout != 20*time.Second || c.LLMMaxCallsPerDay != 200 {
+		t.Fatalf("defaults: %v %v %d", c.DecideThreshold, c.LLMTimeout, c.LLMMaxCallsPerDay)
+	}
+}
+
+func TestModelRoles(t *testing.T) {
+	// The same decision model, directly or through a gateway: only the
+	// address, the model name and the key differ.
+	for _, base := range []string{"https://api.typesafe.ai", "https://openrouter.ai/api"} {
+		setRole(t, "DECIDE", "systemone", "typesafe/jev-1.14", base, "k")
+		setRole(t, "EXTRACT", "anthropic", "", "", "k2")
+		c, err := FromEnv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Decide.BaseURL != base || c.Extract.Model != DefaultAnthropicModel || c.Extract.BaseURL != "" {
+			t.Fatalf("roles: %v %v", c.Decide, c.Extract)
+		}
+	}
+	setRole(t, "DECIDE", "openai", "llama3", "http://ollama:11434/v1", "")
+	setRole(t, "EXTRACT", "openai", "~vendor/model-latest", "http://127.0.0.1:1234/v1", "")
+	if _, err := FromEnv(); err != nil {
+		t.Fatalf("a local server needs no key: %v", err)
+	}
+}
+
+func TestModelRolesRejected(t *testing.T) {
+	cases := map[string][5]string{
+		"unknown provider":        {"DECIDE", "typesafe", "m", "https://h", "k"},
+		"decision model extracts": {"EXTRACT", "systemone", "m", "https://h", "k"},
+		"no model":                {"DECIDE", "systemone", "", "https://h", "k"},
+		"model with spaces":       {"DECIDE", "openai", "a b", "https://h", "k"},
+		"no base url":             {"DECIDE", "openai", "m", "", "k"},
+		"clear text to internet":  {"DECIDE", "openai", "m", "http://api.example.com/v1", "k"},
+		"clear text public ip":    {"DECIDE", "openai", "m", "http://8.8.8.8/v1", "k"},
+		"credentials in url":      {"DECIDE", "openai", "m", "https://u:p@h/v1", "k"},
+		"query in url":            {"DECIDE", "openai", "m", "https://h/v1?key=1", "k"},
+		"other scheme":            {"DECIDE", "openai", "m", "file:///etc/passwd", "k"},
+		"hosted without key":      {"DECIDE", "systemone", "m", "https://h", ""},
+		"anthropic without key":   {"EXTRACT", "anthropic", "", "", ""},
+		"key with newline":        {"DECIDE", "systemone", "m", "https://h", "a\r\nX-Injected: 1"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			setRole(t, "DECIDE", "", "", "", "")
+			setRole(t, "EXTRACT", "", "", "", "")
+			setRole(t, c[0], c[1], c[2], c[3], c[4])
+			_, err := FromEnv()
+			if err == nil {
+				t.Fatal("accepted")
+			}
+			if c[4] != "" && strings.Contains(err.Error(), c[4]) {
+				t.Fatalf("the error repeats the key: %v", err)
+			}
+		})
+	}
+	setRole(t, "DECIDE", "", "", "", "")
+	for _, v := range []string{"0.2", "1.5", "NaN", "high"} {
+		t.Setenv("VIGIE_DECIDE_THRESHOLD", v)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("threshold %q accepted", v)
+		}
+	}
+}
+
+func TestKeysNeverAppearInFormattedOrLoggedConfig(t *testing.T) {
+	setRole(t, "DECIDE", "systemone", "m", "https://h", "sk-decide-secret")
+	setRole(t, "EXTRACT", "anthropic", "", "", "sk-extract-secret")
+	c, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logged strings.Builder
+	log := slog.New(slog.NewJSONHandler(&logged, nil))
+	log.Info("cfg", "config", c, "decide", c.Decide, "extract", &c.Extract)
+	out := logged.String() + fmt.Sprintf("%v %+v %s %+v %#v %v", c.Decide, c.Extract, c.Decide, c, c, &c)
+	if strings.Contains(out, "secret") {
+		t.Fatalf("a key was printed: %s", out)
 	}
 }

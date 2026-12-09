@@ -20,6 +20,7 @@ import (
 	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/config"
 	"github.com/mmornati/vigie/internal/i18n"
+	"github.com/mmornati/vigie/internal/llm"
 	"github.com/mmornati/vigie/internal/mailcheck"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/networks"
@@ -87,7 +88,7 @@ func serve() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs))
+	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "decide", cfg.Decide, "extract", cfg.Extract, "deny_ips", len(cfg.DenyIPs))
 	if len(cfg.DenyIPs) == 0 {
 		log.Warn("VIGIE_DENY_IPS is empty: set it to this server's own public addresses")
 	}
@@ -222,7 +223,50 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 	if cache != nil {
 		c.Cache = cache
 	}
+
+	// The optional model layer. Its HTTP client is not the guarded fetcher:
+	// the provider address is operator configuration.
+	client := llm.NewHTTPClient(cfg.LLMTimeout)
+	if c.Decider, err = decider(cfg.Decide, client); err != nil {
+		return nil, err
+	}
+	if cfg.Extract.Enabled() {
+		model, err := completer(cfg.Extract, client)
+		if err != nil {
+			return nil, err
+		}
+		c.Extractor = &llm.Generative{Model: model, Retries: 1}
+	}
+	c.Threshold, c.ModelTimeout = cfg.DecideThreshold, cfg.LLMTimeout
+	c.ModelBudget = &llm.Budget{Max: cfg.LLMMaxCallsPerDay}
+	c.OnModelError = func(role string, err error) {
+		slog.Warn("model call failed", "role", role, "error", err.Error())
+	}
 	return c, nil
+}
+
+func decider(r config.LLMRole, client *http.Client) (llm.Decider, error) {
+	switch {
+	case !r.Enabled():
+		return nil, nil
+	case r.Provider == config.ProviderSystemOne:
+		return &llm.SystemOne{BaseURL: r.BaseURL, Model: r.Model, Key: r.APIKey, Client: client}, nil
+	}
+	model, err := completer(r, client)
+	if err != nil {
+		return nil, err
+	}
+	return &llm.Generative{Model: model, Retries: 1}, nil
+}
+
+func completer(r config.LLMRole, client *http.Client) (llm.Completer, error) {
+	switch r.Provider {
+	case config.ProviderAnthropic:
+		return llm.NewAnthropic(r.BaseURL, r.Model, r.APIKey, client), nil
+	case config.ProviderOpenAI:
+		return &llm.OpenAI{BaseURL: r.BaseURL, Model: r.Model, Key: r.APIKey, Client: client}, nil
+	}
+	return nil, fmt.Errorf("provider %q cannot generate text", r.Provider)
 }
 
 // checkCmd analyses one shop from the command line and prints the report.

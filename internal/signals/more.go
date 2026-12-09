@@ -149,10 +149,10 @@ func Returns(ev Evidence) Result {
 		return unknown(id, weight, "no_returns_policy_found")
 	}
 	var reasons []string
-	if reReturnOnRequest.MatchString(text) {
+	if reReturnOnRequest.MatchString(text) || ev.Model.ReturnAddressOnRequest {
 		reasons = append(reasons, "address_on_request")
 	}
-	if reReturnAsia.MatchString(text) {
+	if reReturnAsia.MatchString(text) || ev.Model.ReturnsToAsia {
 		reasons = append(reasons, "returns_to_asia")
 	}
 	if rePartialRefund.MatchString(text) {
@@ -180,7 +180,7 @@ func ShippingOrigin(ev Evidence) Result {
 	}
 	text := ev.Snapshot.AllText(site.Shipping, site.Terms, site.Returns)
 	switch {
-	case reShipsFromAsia.MatchString(text):
+	case reShipsFromAsia.MatchString(text) || ev.Model.ShipsFromAsia:
 		return hit(id, weight, 10, "ships_from_asia", nil)
 	case reCustoms.MatchString(text) && frenchPresentation(ev):
 		return hit(id, weight, 5, "customs_duties_mentioned", nil)
@@ -196,7 +196,7 @@ func ClosingStory(ev Evidence) Result {
 	if ev.Snapshot == nil {
 		return unknown(id, weight, "site_unreachable")
 	}
-	if reClosing.MatchString(ev.Snapshot.AllText(site.Home, site.About)) {
+	if reClosing.MatchString(ev.Snapshot.AllText(site.Home, site.About)) || ev.Model.ClosingStory {
 		return hit(id, weight, 15, "closing_down_story", nil)
 	}
 	return clear(id, weight, "no_closing_story")

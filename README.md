@@ -27,7 +27,7 @@ The verdict itself is always computed by deterministic code.
 ## Status
 
 Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine, the
-authenticated API, the browser extension and the phone recipes are in place; the optional LLM layer is not there yet.
+authenticated API, the browser extension, the phone recipes and the optional model layer (off by default) are in place.
 
 - [API](docs/API.md) — the endpoint, errors, limits, tokens
 - [Deployment](docs/DEPLOY.md) — checklist, Compose, Coolify

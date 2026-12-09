@@ -1,8 +1,13 @@
 # syntax=docker/dockerfile:1
 FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
 WORKDIR /src
-COPY go.mod go.sum* ./
-RUN go mod download
+COPY go.mod go.sum ./
+# Some hosts are refused by Google's module proxy (403). Fall back to a second proxy,
+# then to the origins. go.sum pins every module's hash, so a proxy cannot alter the code,
+# and GOFLAGS forbids adding entries that are not already pinned.
+ARG GOPROXY="https://proxy.golang.org|https://goproxy.io|direct"
+ENV GOPROXY=${GOPROXY} GOFLAGS=-mod=readonly
+RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY data ./data
 COPY internal ./internal

@@ -9,3 +9,7 @@ node_modules/
 dist/
 .DS_Store
 .claude/
+*.swp
+*.swo
+*~
+.env.*

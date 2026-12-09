@@ -22,6 +22,16 @@ services:
       VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
       VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
       VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"
+      # Optional model layer (docs/DEPLOY.md). Keys come from the environment
+      # of the host or of Coolify, never from this file.
+      VIGIE_DECIDE_PROVIDER: "${VIGIE_DECIDE_PROVIDER:-none}"
+      VIGIE_DECIDE_MODEL: "${VIGIE_DECIDE_MODEL:-}"
+      VIGIE_DECIDE_BASE_URL: "${VIGIE_DECIDE_BASE_URL:-}"
+      VIGIE_DECIDE_API_KEY: "${VIGIE_DECIDE_API_KEY:-}"
+      VIGIE_EXTRACT_PROVIDER: "${VIGIE_EXTRACT_PROVIDER:-none}"
+      VIGIE_EXTRACT_MODEL: "${VIGIE_EXTRACT_MODEL:-}"
+      VIGIE_EXTRACT_BASE_URL: "${VIGIE_EXTRACT_BASE_URL:-}"
+      VIGIE_EXTRACT_API_KEY: "${VIGIE_EXTRACT_API_KEY:-}"
     volumes:
       # Tokens (hashed) and the result cache. The only writable path.
       - vigie-data:/data

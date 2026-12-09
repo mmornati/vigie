@@ -178,3 +178,40 @@ func TestAllReturnsEverySignalOnce(t *testing.T) {
 		t.Errorf("%d signals, total weight %d", len(seen), total)
 	}
 }
+
+func TestMergeLetsAModelOnlyAddSuspicion(t *testing.T) {
+	base := []Result{
+		{ID: "S2", State: Unknown, Code: "entity_country_unknown", Weight: 20},
+		{ID: "S8", State: Clear, Code: "returns_policy_ok", Weight: 15},
+		{ID: "S9", State: Hit, Penalty: 5, Code: "customs_duties_mentioned", Weight: 10},
+		{ID: "S10", State: Hit, Penalty: 15, Code: "closing_down_story", Weight: 15},
+		{ID: "S13", State: Hit, Penalty: 25, Code: "no_legal_entity", Weight: 25},
+	}
+	enriched := []Result{
+		{ID: "S2", State: Clear, Code: "entity_in_france", Weight: 20},                        // unknown -> clear: refused
+		{ID: "S8", State: Hit, Penalty: 15, Code: "returns_impractical", Weight: 15},          // clear -> hit: kept
+		{ID: "S9", State: Hit, Penalty: 10, Code: "ships_from_asia", Weight: 10},              // heavier hit: kept
+		{ID: "S10", State: Clear, Code: "no_closing_story", Weight: 15},                       // hit -> clear: refused
+		{ID: "S13", State: Hit, Penalty: 5, Code: "no_legal_entity", Weight: 25, Params: nil}, // lighter hit: refused
+	}
+	got := Merge(base, enriched, map[string]bool{"S8": true})
+	want := []string{"entity_country_unknown", "returns_impractical", "ships_from_asia", "closing_down_story", "no_legal_entity"}
+	for i, w := range want {
+		if got[i].Code != w {
+			t.Errorf("%s: got %s, want %s", got[i].ID, got[i].Code, w)
+		}
+	}
+	if got[4].Penalty != 25 {
+		t.Errorf("a model lowered a penalty: %+v", got[4])
+	}
+	if got[1].Params["probable"] != true || got[2].Params["probable"] != nil {
+		t.Errorf("probable label: %v / %v", got[1].Params, got[2].Params)
+	}
+	if base[1].State != Clear {
+		t.Error("Merge changed its input")
+	}
+	// A result list of another shape is ignored whole.
+	if out := Merge(base, enriched[:2], nil); out[1].State != Clear {
+		t.Error("mismatched lists must leave the rule-based results")
+	}
+}

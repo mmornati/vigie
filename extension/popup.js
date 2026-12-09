@@ -56,7 +56,7 @@ async function main() {
 
   status("checking");
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 30000);
+  const timer = setTimeout(() => abort.abort(), 50000);
   let response;
   try {
     response = await fetch(server + "/v1/check", {

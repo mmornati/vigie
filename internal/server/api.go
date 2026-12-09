@@ -96,6 +96,8 @@ type checkResponse struct {
 	Cached       bool         `json:"cached"`
 	CheckedAt    time.Time    `json:"checked_at"`
 	Signals      []signalView `json:"signals"`
+	// Model says what the optional model layer did; absent when it is off.
+	Model *check.ModelInfo `json:"model,omitempty"`
 }
 
 // handleCheck is POST /v1/check. Order matters: nothing about the request is
@@ -192,7 +194,7 @@ func (a *api) handleCheck(w http.ResponseWriter, r *http.Request) {
 func view(rep *check.Report, lang string) checkResponse {
 	out := checkResponse{
 		Domain: rep.Domain, Verdict: string(rep.Verdict), VerdictLabel: i18n.Verdict(lang, string(rep.Verdict)),
-		Score: rep.Score, Coverage: rep.Coverage, Reachable: rep.Reachable, Cached: rep.Cached, CheckedAt: rep.CheckedAt,
+		Score: rep.Score, Coverage: rep.Coverage, Reachable: rep.Reachable, Cached: rep.Cached, CheckedAt: rep.CheckedAt, Model: rep.Model,
 		Signals: make([]signalView, 0, len(rep.Signals)),
 	}
 	for _, s := range rep.Signals {

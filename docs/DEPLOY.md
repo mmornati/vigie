@@ -43,6 +43,34 @@ reaches the container over its own network; set `VIGIE_TRUSTED_PROXIES` to that 
 No message is ever sent. The dialogue is opened only towards the shop's own domain or large public mailbox
 providers. Without the probe, Vigie still checks that the address's domain can receive mail.
 
+## Optional: model layer
+
+Off by default; every check works without it. When on, a model answers a few closed questions
+about the shop's public pages (returns, shipping origin, closing-down story, country of the
+company) and can find the seller's legal name. It can only add reasons for suspicion, never
+remove one (plan 4.2). Only page text is sent to the provider: nothing about the person who
+asked.
+
+| Variable | Meaning |
+|---|---|
+| `VIGIE_DECIDE_PROVIDER` | `none`, `systemone`, `anthropic` or `openai` |
+| `VIGIE_EXTRACT_PROVIDER` | `none`, `anthropic` or `openai` |
+| `VIGIE_<ROLE>_MODEL` | model ID as the host names it; default `claude-opus-5-5` for `anthropic` |
+| `VIGIE_<ROLE>_BASE_URL` | provider address; required except for `anthropic` |
+| `VIGIE_<ROLE>_API_KEY` | provider key; may be empty for a local server |
+| `VIGIE_DECIDE_THRESHOLD` | minimum probability for a decision-model answer, default `0.85` |
+| `VIGIE_LLM_TIMEOUT` | seconds allowed for the model calls of one check, default `20` |
+| `VIGIE_LLM_MAX_CALLS_PER_DAY` | daily cap, default `200` |
+
+A provider is a protocol, not a vendor. A decision model such as Jev is reached with
+`systemone`, at Typesafe (`https://api.typesafe.ai`, model `jev-1.14.0`) or through OpenRouter
+(`https://openrouter.ai/api`, model `typesafe/jev-1.14`). `openai` is any Chat Completions
+server, hosted or local (`http://ollama:11434/v1`).
+
+Keys are secrets: set them in Coolify's environment (or an untracked `.env`), never in the
+compose file. Plain `http` is accepted only towards a local host. A failed model call is logged
+with its HTTP status and leaves the rule-based result unchanged.
+
 ## Updating
 
 Rebuild and restart. The database schema is created on start; tokens and cache survive in the volume.

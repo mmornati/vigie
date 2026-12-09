@@ -47,6 +47,46 @@ type Evidence struct {
 	Company  CompanyEvidence
 	Mail     MailEvidence
 	Networks *networks.List
+	// Model is what the optional model layer answered. The zero value means
+	// "nothing": every signal then behaves exactly as without a model.
+	Model ModelEvidence
+}
+
+// ModelEvidence holds validated answers of the model layer. Each field can
+// only add a reason for suspicion.
+type ModelEvidence struct {
+	ReturnAddressOnRequest bool
+	ReturnsToAsia          bool
+	ShipsFromAsia          bool
+	ClosingStory           bool
+}
+
+// Merge enforces the monotonic rule of plan 4.2. base was computed without
+// any model output and enriched with it: an enriched result is kept only
+// when it is a hit that the rules alone did not reach, or a heavier one.
+// A model can therefore never clear a signal or lower a penalty. Signals in
+// probable rest on an unquoted model answer and are labelled as such.
+func Merge(base, enriched []Result, probable map[string]bool) []Result {
+	out := make([]Result, len(base))
+	copy(out, base)
+	if len(enriched) != len(base) {
+		return out
+	}
+	for i, b := range base {
+		e := enriched[i]
+		if e.ID != b.ID || e.State != Hit || (b.State == Hit && e.Penalty <= b.Penalty) {
+			continue
+		}
+		if probable[e.ID] {
+			params := map[string]any{"probable": true}
+			for k, v := range e.Params {
+				params[k] = v
+			}
+			e.Params = params
+		}
+		out[i] = e
+	}
+	return out
 }
 
 func hit(id string, weight, penalty int, code string, params map[string]any) Result {

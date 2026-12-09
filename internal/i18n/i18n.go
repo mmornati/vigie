@@ -134,9 +134,14 @@ func Message(lang, code string, params map[string]any) string {
 	if tpl == "" {
 		return code
 	}
-	return rePlaceholder.ReplaceAllStringFunc(tpl, func(m string) string {
+	msg := rePlaceholder.ReplaceAllStringFunc(tpl, func(m string) string {
 		return render(params[m[1:len(m)-1]], lang)
 	})
+	// A reason that rests on a model's unquoted answer is marked as such.
+	if p, _ := params["probable"].(bool); p {
+		msg += pick(pair{" (probable, d'après une lecture automatique)", " (likely, from an automated reading)"}, lang)
+	}
+	return msg
 }
 
 // render formats one parameter value. Anything that is not a number, a short

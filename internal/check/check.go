@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/internal/legal"
+	"github.com/mmornati/vigie/internal/llm"
 	"github.com/mmornati/vigie/internal/mailcheck"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/networks"
@@ -68,6 +69,20 @@ type Checker struct {
 	Networks *networks.List
 	// Cache is optional.
 	Cache Cache
+
+	// Decider and Extractor are the optional model layer (plan 4); nil turns
+	// a role off. They can only add reasons for suspicion.
+	Decider   llm.Decider
+	Extractor llm.Extractor
+	// Threshold is the minimum probability for a Decide answer to count.
+	Threshold float64
+	// ModelTimeout bounds the model calls of one check, on top of Deadline.
+	ModelTimeout time.Duration
+	// ModelBudget caps model calls per day; nil means no cap.
+	ModelBudget *llm.Budget
+	// OnModelError, when set, is told why a model call failed. The errors
+	// carry a status or a fixed message: no page text and no key.
+	OnModelError func(role string, err error)
 }
 
 // NewChecker wires a Checker to a guarded fetcher.
@@ -95,6 +110,25 @@ type Report struct {
 	CheckedAt time.Time        `json:"checked_at"`
 	// Cached is true when the report was served from the cache.
 	Cached bool `json:"cached"`
+	// Model says what the optional model layer did; nil when it is off.
+	Model *ModelInfo `json:"model,omitempty"`
+}
+
+// Outcomes of a model role for one check.
+const (
+	ModelOK      = "ok"
+	ModelFailed  = "failed"
+	ModelBudget  = "budget_exhausted"
+	ModelSkipped = "not_needed"
+)
+
+// ModelInfo reports the model layer's part in a check. It never contains
+// model output.
+type ModelInfo struct {
+	Decide  string `json:"decide,omitempty"`
+	Extract string `json:"extract,omitempty"`
+	// Truncated is true when a page was cut before being sent.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // Check analyses the shop behind rawURL. It returns an error only when the
@@ -183,6 +217,9 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		rep.Platform = ev.Snapshot.Platform
 	}
 	rep.Signals = signals.All(ev)
+	if ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil) {
+		rep.Signals, rep.Model = c.model(ctx, ev, rep.Signals)
+	}
 	// Only the site's main host can be "established": a subdomain of a famous
 	// domain may be rented out or user-controlled.
 	established := host == ev.Domain && ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)
@@ -286,4 +323,127 @@ func (c *Checker) store(ctx context.Context, rep *Report) {
 	}
 	// A cache failure must not fail the check.
 	_ = c.Cache.PutReport(context.WithoutCancel(ctx), rep.Host, raw, rep.CheckedAt, ttl)
+}
+
+// Per-page byte budgets of the text given to a model. Their sum stays under
+// llm.MaxDocumentBytes.
+var (
+	decideBudgets = map[string]int{
+		string(site.Returns): 6000, string(site.Shipping): 5000, string(site.Terms): 7000,
+		string(site.Legal): 5000, string(site.Home): 4000, string(site.About): 3000,
+	}
+	extractBudgets = map[string]int{
+		string(site.Legal): 9000, string(site.Terms): 9000, string(site.Contact): 4000, string(site.About): 4000,
+	}
+)
+
+func document(snap *site.Snapshot, budgets map[string]int, kinds ...site.Kind) llm.Document {
+	sections := make([]llm.Section, 0, len(kinds))
+	for _, k := range kinds {
+		sections = append(sections, llm.Section{Name: string(k), Text: snap.Text(k)})
+	}
+	return llm.NewDocument(budgets, sections...)
+}
+
+// model runs the optional model layer and returns the signals it is allowed
+// to change. Only public page text is sent: nothing about the person who
+// asked, and not the address they shared. Any failure leaves the rule-based
+// signals untouched.
+func (c *Checker) model(ctx context.Context, ev signals.Evidence, base []signals.Result) ([]signals.Result, *ModelInfo) {
+	// The collection deadline may be nearly spent; the model stage has its
+	// own, so a slow shop does not silently disable it.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.ModelTimeout)
+	defer cancel()
+
+	info := &ModelInfo{}
+	var (
+		wg      sync.WaitGroup
+		answers llm.Answers
+		facts   llm.Facts
+	)
+	if c.Decider != nil {
+		doc := document(ev.Snapshot, decideBudgets, site.Returns, site.Shipping, site.Terms, site.Legal, site.Home, site.About)
+		info.Truncated = info.Truncated || doc.Truncated
+		switch {
+		case doc.Empty():
+			info.Decide = ModelSkipped
+		case !c.ModelBudget.Take():
+			info.Decide = ModelBudget
+		default:
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				var err error
+				if answers, err = c.Decider.Decide(ctx, doc, llm.Questions); err != nil {
+					info.Decide, answers = ModelFailed, nil
+					c.modelError("decide", err)
+					return
+				}
+				info.Decide = ModelOK
+			}()
+		}
+	}
+	if c.Extractor != nil {
+		doc := document(ev.Snapshot, extractBudgets, site.Legal, site.Terms, site.Contact, site.About)
+		switch {
+		// The patterns already found a name: nothing to ask.
+		case ev.Legal.CompanyName != "" || doc.Empty():
+			info.Extract = ModelSkipped
+		case !c.ModelBudget.Take():
+			info.Extract = ModelBudget
+		default:
+			info.Truncated = info.Truncated || doc.Truncated
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				var err error
+				if facts, err = c.Extractor.Extract(ctx, doc); err != nil {
+					info.Extract, facts = ModelFailed, llm.Facts{}
+					c.modelError("extract", err)
+					return
+				}
+				info.Extract = ModelOK
+			}()
+		}
+	}
+	wg.Wait()
+
+	// probable lists the signals that would rest on an answer given without
+	// a quote (a decision model's).
+	probable := map[string]bool{}
+	yes := func(id string, signalIDs ...string) bool {
+		if !answers.Is(id, llm.Yes, c.Threshold) {
+			return false
+		}
+		if answers[id].Quote == "" {
+			for _, s := range signalIDs {
+				probable[s] = true
+			}
+		}
+		return true
+	}
+	ev.Model = signals.ModelEvidence{
+		ReturnAddressOnRequest: yes(llm.QReturnAddressOnRequest, "S8"),
+		ReturnsToAsia:          yes(llm.QReturnsToAsia, "S8"),
+		ShipsFromAsia:          yes(llm.QShipsFromAsia, "S9"),
+		ClosingStory:           yes(llm.QClosingStory, "S10"),
+	}
+	// A country is only taken where the patterns found none, and only a
+	// two-letter code from the fixed list.
+	if a, ok := answers[llm.QEntityCountry]; ok && ev.Legal.Country == "" && len(a.Value) == 2 && a.Prob >= c.Threshold {
+		ev.Legal.Country = a.Value
+		if a.Quote == "" {
+			probable["S2"], probable["S4"] = true, true
+		}
+	}
+	if ev.Legal.CompanyName == "" {
+		ev.Legal.CompanyName = facts.CompanyName
+	}
+	return signals.Merge(base, signals.All(ev), probable), info
+}
+
+func (c *Checker) modelError(role string, err error) {
+	if c.OnModelError != nil {
+		c.OnModelError(role, err)
+	}
 }

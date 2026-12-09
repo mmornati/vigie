@@ -36,6 +36,8 @@ jobs:
         run: go test -race -count=1 -coverprofile=coverage.out ./...
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: Extension tests
+        run: node --version && node --test extension/tests/lib.test.mjs
 
   secrets:
     name: Secret scan
@@ -65,7 +67,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src
           semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
           semgrep scan --error --metrics=off
-          --config p/golang --config p/dockerfile --config p/github-actions
+          --config p/golang --config p/javascript --config p/dockerfile --config p/github-actions
 
   image:
     name: Image build, smoke test, scan

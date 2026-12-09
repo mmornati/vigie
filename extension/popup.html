@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<main id="app" aria-live="polite">
+  <p id="status" class="status"></p>
+  <button id="options" type="button" hidden></button>
+  <section id="result" hidden>
+    <header id="verdict" class="verdict">
+      <strong id="label"></strong>
+      <span id="domain"></span>
+    </header>
+    <p id="figures" class="figures"></p>
+    <h2 id="h-hit" hidden></h2>
+    <ul id="l-hit"></ul>
+    <h2 id="h-unknown" hidden></h2>
+    <ul id="l-unknown"></ul>
+    <details id="d-clear" hidden>
+      <summary id="h-clear"></summary>
+      <ul id="l-clear"></ul>
+    </details>
+    <p id="disclaimer" class="disclaimer"></p>
+  </section>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

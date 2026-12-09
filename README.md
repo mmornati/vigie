@@ -25,11 +25,13 @@ The verdict itself is always computed by deterministic code.
 
 ## Status
 
-Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine and the
-authenticated API work; the browser extension, the phone shortcuts and the optional LLM layer are not there yet.
+Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine, the
+authenticated API, the browser extension and the phone recipes are in place; the optional LLM layer is not there yet.
 
 - [API](docs/API.md) — the endpoint, errors, limits, tokens
 - [Deployment](docs/DEPLOY.md) — checklist, Compose, Coolify
+- [Browser extension](extension/README.md) — Chrome, Edge, Brave, Firefox
+- [Phones](docs/MOBILE.md) — iOS Shortcuts, Android HTTP Shortcuts
 - [Security policy](SECURITY.md)
 
 ## Try it

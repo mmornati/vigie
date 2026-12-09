@@ -11,8 +11,16 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}"
 # Empty directory for the database volume, owned by the runtime user below.
 RUN mkdir -p /out/data && chown 65532:65532 /out/data && chmod 700 /out/data
 
-# distroless/static: CA certificates and tzdata, no shell, no package manager.
-FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+# Minimal user database for the unprivileged runtime user.
+RUN printf 'nonroot:x:65532:65532:nonroot:/:/sbin/nologin\n' > /out/passwd && printf 'nonroot:x:65532:\n' > /out/group
+
+# scratch: only the binary, CA certificates and time zones. No shell, no package manager,
+# and no second registry to depend on at build time.
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /usr/local/go/lib/time/zoneinfo.zip /usr/local/go/lib/time/zoneinfo.zip
+COPY --from=build /out/passwd /out/group /etc/
+ENV ZONEINFO=/usr/local/go/lib/time/zoneinfo.zip
 COPY --from=build /out/vigie /vigie
 COPY --from=build --chown=65532:65532 /out/data /data
 ENV VIGIE_DB_PATH=/data/vigie.db

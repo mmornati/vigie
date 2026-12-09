@@ -13,10 +13,25 @@ services:
     cpus: 1.0
     environment:
       VIGIE_LISTEN_ADDR: ":8080"
+      # This server's own public addresses, comma separated: Vigie will never
+      # fetch from them, so a check cannot be pointed back at the host.
+      VIGIE_DENY_IPS: "${VIGIE_DENY_IPS:?set VIGIE_DENY_IPS to the server's public IPv4 and IPv6}"
+      # The reverse proxy's network, so the real client address is used for
+      # the failed-login limit. Leave empty when no proxy sits in front.
+      VIGIE_TRUSTED_PROXIES: "${VIGIE_TRUSTED_PROXIES:-}"
+      VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
+      VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
+      VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"
+    volumes:
+      # Tokens (hashed) and the result cache. The only writable path.
+      - vigie-data:/data
     ports:
       # Bound to localhost: the reverse proxy (Traefik) terminates TLS in front.
       - "127.0.0.1:8080:8080"
     networks: [vigie]
+
+volumes:
+  vigie-data: {}
 
 networks:
   # Dedicated network: never attach this service to other applications' networks.

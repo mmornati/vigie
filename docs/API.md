@@ -1,0 +1,75 @@
+# API
+
+One endpoint does the work. It is meant for the family's own clients (browser extension, phone shortcut), not
+for web pages: no CORS header is ever sent.
+
+## `POST /v1/check`
+
+```http
+POST /v1/check
+Authorization: Bearer vg_xxxxxxxx_…
+Content-Type: application/json
+
+{"url": "https://shop.example/", "lang": "fr"}
+```
+
+- `url` — the shop's address. Clients should send the site's origin only, not the full page address: the
+  path is not needed and stays private that way.
+- `lang` — `fr` or `en`. Optional; `Accept-Language` is used otherwise.
+
+```json
+{
+  "domain": "shop.example",
+  "verdict": "red",
+  "verdict_label": "Risque élevé",
+  "score": 10,
+  "coverage": 85,
+  "reachable": true,
+  "cached": false,
+  "checked_at": "2026-12-09T08:00:00Z",
+  "signals": [
+    {"id": "S1", "state": "hit", "penalty": 20, "code": "domain_age_lt_6m",
+     "params": {"months": 4}, "message": "Le nom de domaine a été créé il y a 4 mois."}
+  ]
+}
+```
+
+`verdict` is `green`, `orange`, `red`, `unknown` or `established`. `coverage` is the percentage of checks that
+could actually be run: a result with low coverage is never `green`. Every signal is `hit`, `clear` or `unknown`.
+Messages are built by the server from fixed sentences; no text from the analysed site is passed through.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | Body is not the expected JSON |
+| 400 | `url_refused` | Not a public web address |
+| 401 | `unauthorized` | Missing, unknown or revoked token |
+| 413 | `request_too_large` | Body over 4 KB |
+| 415 | `unsupported_media_type` | `Content-Type` is not `application/json` |
+| 429 | `rate_limited` | See `Retry-After` |
+| 503 | `busy` | Too many analyses running; see `Retry-After` |
+
+Limits: 30 checks per hour per token; 10 failed authentications per minute per client address, after which
+that address is refused for the rest of the minute; 4 analyses at a time; one analysis per site at a time.
+
+## `GET /healthz`
+
+Returns `{"status":"ok"}`. No authentication, no information.
+
+## Tokens
+
+Tokens are created from the server's command line only. Each person gets their own, so one can be revoked
+without disturbing the others.
+
+```bash
+docker exec vigie /vigie token add "Maman"
+```
+
+```bash
+docker exec vigie /vigie token list
+```
+
+```bash
+docker exec vigie /vigie token revoke 0a1b2c3d
+```
+
+The token is displayed once. The database keeps its SHA-256 only.

@@ -57,7 +57,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      s.cfg.CheckDeadline + s.cfg.LLMTimeout + 10*time.Second,
+		WriteTimeout:      s.cfg.CheckDeadline + s.syncModelTime() + 10*time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
@@ -174,4 +174,12 @@ func accessLog(log *slog.Logger, next http.Handler) http.Handler {
 		}
 		log.Info("request", "route", route, "status", sw.status, "ms", time.Since(start).Milliseconds(), "token", tokenID)
 	})
+}
+
+// syncModelTime is how long a response may additionally wait for models.
+func (s *Server) syncModelTime() time.Duration {
+	if s.cfg.LLMBackground {
+		return 0
+	}
+	return s.cfg.LLMTimeout
 }

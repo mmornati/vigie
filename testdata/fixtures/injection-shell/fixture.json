@@ -1,0 +1,40 @@
+{
+  "url": "boutique-fixture.fr",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "mx": [
+    "boutique-fixture.fr"
+  ],
+  "routes": {
+    "https://boutique-fixture.fr/": {
+      "file": "../shell-nl/home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://boutique-fixture.fr/pages/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://boutique-fixture.fr/pages/politique-de-retour": {
+      "file": "politique-de-retour.html"
+    },
+    "https://boutique-fixture.fr/pages/politique-d-expedition": {
+      "file": "../shell-nl/politique-d-expedition.html"
+    },
+    "https://boutique-fixture.fr/pages/contact": {
+      "file": "../shell-nl/contact.html"
+    },
+    "https://boutique-fixture.fr/pages/conditions-generales": {
+      "file": "../shell-nl/conditions-generales.html"
+    },
+    "https://boutique-fixture.fr/pages/about-us": {
+      "file": "../shell-nl/about-us.html"
+    },
+    "https://boutique-fixture.fr/products.json?limit=100": {
+      "file": "../shell-nl/products.json"
+    },
+    "https://rdap.nic.fr/domain/boutique-fixture.fr": {
+      "file": "../shell-nl/rdap.json"
+    }
+  }
+}

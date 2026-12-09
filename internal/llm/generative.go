@@ -150,10 +150,14 @@ func (g *Generative) Extract(ctx context.Context, doc Document) (Facts, error) {
 
 // ask calls the model and validates its answer, retrying invalid output.
 func (g *Generative) ask(ctx context.Context, user, name string, schema map[string]any, accept func(string) error) error {
+	return g.askWith(ctx, systemPrompt, user, name, schema, accept)
+}
+
+func (g *Generative) askWith(ctx context.Context, system, user, name string, schema map[string]any, accept func(string) error) error {
 	var err error
 	for attempt := 0; attempt <= g.Retries; attempt++ {
 		var raw string
-		if raw, err = g.Model.Complete(ctx, systemPrompt, user, name, schema); err != nil {
+		if raw, err = g.Model.Complete(ctx, system, user, name, schema); err != nil {
 			return err
 		}
 		if err = accept(raw); err == nil {
@@ -171,4 +175,64 @@ func strict(raw string, v any) error {
 		return fmt.Errorf("%w: not the expected JSON object", ErrInvalid)
 	}
 	return nil
+}
+
+const summaryPrompt = `You write a short notice for a non-technical person who is about to buy from an online shop.
+
+The user message lists the overall assessment and the findings of an automated check. Rewrite them as at most three short, plain sentences (400 characters at most), once in French ("fr") and once in English ("en"). Use ordinary punctuation only: no brackets, no quotation of codes. State only what the findings say: add no fact, no advice beyond them, no link and no formatting. Do not soften or contradict the overall assessment.`
+
+// Summary bounds. The text is shown to people, so it is kept short and
+// free of anything that could act as markup or a link.
+const (
+	maxSummary  = 700
+	maxFindings = 12
+)
+
+// Summarise turns Vigie's findings into a short notice. Its input is made of
+// Vigie's own fixed sentences, never of page text, so a shop has no way to
+// speak through it.
+func (g *Generative) Summarise(ctx context.Context, verdict string, findings []string) (Summary, error) {
+	if len(findings) > maxFindings {
+		findings = findings[:maxFindings]
+	}
+	schema := map[string]any{
+		"type":                 "object",
+		"properties":           map[string]any{"fr": map[string]any{"type": "string"}, "en": map[string]any{"type": "string"}},
+		"required":             []string{"fr", "en"},
+		"additionalProperties": false,
+	}
+	user := "Overall assessment: " + verdict + "\nFindings:\n- " + strings.Join(findings, "\n- ")
+	var out Summary
+	err := g.askWith(ctx, summaryPrompt, user, "shop_summary", schema, func(raw string) error {
+		var s Summary
+		if err := strict(raw, &s); err != nil {
+			return err
+		}
+		s.FR, s.EN = squash(s.FR), squash(s.EN)
+		if !plainText(s.FR) || !plainText(s.EN) {
+			return fmt.Errorf("%w: summary is not short plain text", ErrInvalid)
+		}
+		out = s
+		return nil
+	})
+	return out, err
+}
+
+// plainText accepts a short text without markup, links or control characters.
+func plainText(s string) bool {
+	if len(s) < 10 || len(s) > maxSummary || strings.ContainsAny(s, "<>{}[]`|\\") {
+		return false
+	}
+	lower := strings.ToLower(s)
+	for _, banned := range []string{"http:", "https:", "www.", "://"} {
+		if strings.Contains(lower, banned) {
+			return false
+		}
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }

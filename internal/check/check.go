@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/legal"
 	"github.com/mmornati/vigie/internal/llm"
 	"github.com/mmornati/vigie/internal/mailcheck"
@@ -74,6 +75,14 @@ type Checker struct {
 	// a role off. They can only add reasons for suspicion.
 	Decider   llm.Decider
 	Extractor llm.Extractor
+	// Summariser, when set, rewrites the findings as a short notice.
+	Summariser llm.Summariser
+	// Background returns the rule-based result at once and lets the model
+	// layer update the cached report afterwards. It needs a Cache.
+	Background bool
+	bgOnce     sync.Once
+	bgSlots    chan struct{}
+	bg         sync.WaitGroup
 	// Threshold is the minimum probability for a Decide answer to count.
 	Threshold float64
 	// ModelTimeout bounds the model calls of one check, on top of Deadline.
@@ -112,6 +121,9 @@ type Report struct {
 	Cached bool `json:"cached"`
 	// Model says what the optional model layer did; nil when it is off.
 	Model *ModelInfo `json:"model,omitempty"`
+	// Summary is a short notice written by a model from the findings above
+	// (never from page text); nil when there is none.
+	Summary *llm.Summary `json:"summary,omitempty"`
 }
 
 // Outcomes of a model role for one check.
@@ -120,13 +132,21 @@ const (
 	ModelFailed  = "failed"
 	ModelBudget  = "budget_exhausted"
 	ModelSkipped = "not_needed"
+	ModelBusy    = "busy"
 )
+
+// backgroundJobs bounds the model work running behind finished checks.
+const backgroundJobs = 2
 
 // ModelInfo reports the model layer's part in a check. It never contains
 // model output.
 type ModelInfo struct {
 	Decide  string `json:"decide,omitempty"`
 	Extract string `json:"extract,omitempty"`
+	Summary string `json:"summary,omitempty"`
+	// Pending is true while background model work has not finished: the
+	// next check of the same site will include it.
+	Pending bool `json:"pending,omitempty"`
 	// Truncated is true when a page was cut before being sent.
 	Truncated bool `json:"truncated,omitempty"`
 }
@@ -217,16 +237,103 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		rep.Platform = ev.Snapshot.Platform
 	}
 	rep.Signals = signals.All(ev)
-	if ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil) {
-		rep.Signals, rep.Model = c.model(ctx, ev, rep.Signals)
-	}
 	// Only the site's main host can be "established": a subdomain of a famous
 	// domain may be rented out or user-controlled.
 	established := host == ev.Domain && ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)
-	out := scoring.Evaluate(rep.Signals, rep.Reachable, established)
-	rep.Verdict, rep.Score, rep.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
+	score := func(r *Report) {
+		out := scoring.Evaluate(r.Signals, r.Reachable, established)
+		r.Verdict, r.Score, r.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
+	}
+	score(rep)
+	modelled := ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil || c.Summariser != nil)
+	switch {
+	case !modelled:
+	case !c.Background:
+		c.enrich(ctx, ev, rep, score)
+	case c.Cache == nil:
+		// Nowhere to put a late result.
+		rep.Model = &ModelInfo{}
+	case !c.reserveBackground():
+		rep.Model = &ModelInfo{Decide: ModelBusy}
+	default:
+		// The person gets the rule-based result now; the model layer
+		// updates the cached report for the next check of this site.
+		// The pending report is stored first, so the late one always
+		// replaces it and never the other way round.
+		rep.Model = &ModelInfo{Pending: true}
+		c.store(ctx, rep)
+		later := *rep
+		go func() {
+			defer c.releaseBackground()
+			c.enrich(context.WithoutCancel(ctx), ev, &later, score)
+			c.store(context.WithoutCancel(ctx), &later)
+		}()
+		return rep, nil
+	}
 	c.store(ctx, rep)
 	return rep, nil
+}
+
+func (c *Checker) reserveBackground() bool {
+	c.bgOnce.Do(func() { c.bgSlots = make(chan struct{}, backgroundJobs) })
+	select {
+	case c.bgSlots <- struct{}{}:
+		c.bg.Add(1)
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *Checker) releaseBackground() {
+	<-c.bgSlots
+	c.bg.Done()
+}
+
+// Wait blocks until background model work has finished.
+func (c *Checker) Wait() { c.bg.Wait() }
+
+// enrich runs the model layer on a scored report: the Decide and Extract
+// roles, which may add hits, then the optional summary of the final
+// findings. It has its own deadline: the collection deadline may be nearly
+// spent, and a slow shop must not silently disable the models.
+func (c *Checker) enrich(ctx context.Context, ev signals.Evidence, rep *Report, score func(*Report)) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.ModelTimeout)
+	defer cancel()
+	rep.Model = &ModelInfo{}
+	if c.Decider != nil || c.Extractor != nil {
+		rep.Signals, rep.Model = c.model(ctx, ev, rep.Signals)
+		score(rep)
+	}
+	c.summarise(ctx, rep)
+}
+
+// summarise asks for a short notice built from the findings. The model is
+// given Vigie's own fixed sentences and the verdict, never page text.
+func (c *Checker) summarise(ctx context.Context, rep *Report) {
+	if c.Summariser == nil {
+		return
+	}
+	var findings []string
+	for _, s := range rep.Signals {
+		if s.State == signals.Hit {
+			findings = append(findings, i18n.Message("en", s.Code, s.Params))
+		}
+	}
+	switch {
+	case len(findings) == 0:
+		rep.Model.Summary = ModelSkipped
+	case !c.ModelBudget.Take():
+		rep.Model.Summary = ModelBudget
+	default:
+		sum, err := c.Summariser.Summarise(ctx, i18n.Verdict("en", string(rep.Verdict)), findings)
+		if err != nil {
+			rep.Model.Summary = ModelFailed
+			c.modelError("summary", err)
+			return
+		}
+		rep.Model.Summary, rep.Summary = ModelOK, &sum
+	}
 }
 
 // company asks the public registers about the identifiers found on the site.
@@ -350,11 +457,6 @@ func document(snap *site.Snapshot, budgets map[string]int, kinds ...site.Kind) l
 // asked, and not the address they shared. Any failure leaves the rule-based
 // signals untouched.
 func (c *Checker) model(ctx context.Context, ev signals.Evidence, base []signals.Result) ([]signals.Result, *ModelInfo) {
-	// The collection deadline may be nearly spent; the model stage has its
-	// own, so a slow shop does not silently disable it.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.ModelTimeout)
-	defer cancel()
-
 	info := &ModelInfo{}
 	var (
 		wg      sync.WaitGroup

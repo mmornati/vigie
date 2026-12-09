@@ -47,6 +47,8 @@ func run(args []string) int {
 		return serve()
 	case "check":
 		return checkCmd(args[1:])
+	case "eval":
+		return evalCmd(args[1:])
 	case "token":
 		return tokenCmd(args[1:])
 	case "healthcheck":
@@ -55,7 +57,7 @@ func run(args []string) int {
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|token add|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|token add|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -88,11 +90,15 @@ func serve() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "decide", cfg.Decide, "extract", cfg.Extract, "deny_ips", len(cfg.DenyIPs))
+	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "decide", cfg.Decide, "extract", cfg.Extract, "llm_background", cfg.LLMBackground, "llm_summary", cfg.LLMSummary, "deny_ips", len(cfg.DenyIPs))
 	if len(cfg.DenyIPs) == 0 {
 		log.Warn("VIGIE_DENY_IPS is empty: set it to this server's own public addresses")
 	}
-	if err := server.New(cfg, log, api).Run(ctx); err != nil {
+	err = server.New(cfg, log, api).Run(ctx)
+	// Background model work is bounded by its own timeout; let it finish
+	// before the database closes.
+	c.Wait()
+	if err != nil {
 		log.Error("server stopped", "error", err.Error())
 		return 1
 	}
@@ -235,9 +241,15 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 		if err != nil {
 			return nil, err
 		}
-		c.Extractor = &llm.Generative{Model: model, Retries: 1}
+		gen := &llm.Generative{Model: model, Retries: 1}
+		c.Extractor = gen
+		if cfg.LLMSummary {
+			c.Summariser = gen
+		}
 	}
 	c.Threshold, c.ModelTimeout = cfg.DecideThreshold, cfg.LLMTimeout
+	// Background mode only makes sense with a cache to update.
+	c.Background = cfg.LLMBackground && cache != nil
 	c.ModelBudget = &llm.Budget{Max: cfg.LLMMaxCallsPerDay}
 	c.OnModelError = func(role string, err error) {
 		slog.Warn("model call failed", "role", role, "error", err.Error())
@@ -297,6 +309,8 @@ func checkCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	// A one-shot command has no "next check": wait for the models.
+	c.Background = false
 	rep, err := c.Check(context.Background(), fs.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "refused:", err)
@@ -330,5 +344,12 @@ func printReport(w io.Writer, rep *check.Report, lang string) {
 			}
 			fmt.Fprintln(w, line)
 		}
+	}
+	if rep.Summary != nil {
+		text := rep.Summary.EN
+		if lang == "fr" {
+			text = rep.Summary.FR
+		}
+		fmt.Fprintln(w, "\n"+text)
 	}
 }

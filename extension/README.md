@@ -24,6 +24,19 @@ a signed package.
 Then open the extension's settings, enter the server address and the personal token you were given, and
 accept the permission request for that server.
 
+## Safari (not built yet)
+
+Safari needs the extension wrapped in an app with Xcode. This has not been done or tested for
+Vigie; the steps Apple documents are:
+
+```
+xcrun safari-web-extension-converter extension/ --project-location build/safari --app-name Vigie
+```
+
+then build the generated project in Xcode and enable the extension in Safari's settings. On an
+iPhone, an app signed with a free Apple ID stops working after 7 days, so the Shortcut of
+[docs/MOBILE.md](../docs/MOBILE.md) remains the recommended way on iOS.
+
 ## Tests
 
 ```bash

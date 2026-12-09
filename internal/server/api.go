@@ -98,6 +98,9 @@ type checkResponse struct {
 	Signals      []signalView `json:"signals"`
 	// Model says what the optional model layer did; absent when it is off.
 	Model *check.ModelInfo `json:"model,omitempty"`
+	// Summary is a short notice in the requested language, when a model
+	// wrote one. Plain text: clients must not render it as markup.
+	Summary string `json:"summary,omitempty"`
 }
 
 // handleCheck is POST /v1/check. Order matters: nothing about the request is
@@ -196,6 +199,12 @@ func view(rep *check.Report, lang string) checkResponse {
 		Domain: rep.Domain, Verdict: string(rep.Verdict), VerdictLabel: i18n.Verdict(lang, string(rep.Verdict)),
 		Score: rep.Score, Coverage: rep.Coverage, Reachable: rep.Reachable, Cached: rep.Cached, CheckedAt: rep.CheckedAt, Model: rep.Model,
 		Signals: make([]signalView, 0, len(rep.Signals)),
+	}
+	if rep.Summary != nil {
+		out.Summary = rep.Summary.EN
+		if lang == "fr" {
+			out.Summary = rep.Summary.FR
+		}
 	}
 	for _, s := range rep.Signals {
 		out.Signals = append(out.Signals, signalView{

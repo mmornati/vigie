@@ -91,6 +91,7 @@ export function parseReport(data) {
     domain: text(data.domain, 255),
     score: num(data.score),
     coverage: num(data.coverage),
+    summary: text(data.summary, 600),
     signals: sortSignals(Array.isArray(data.signals) ? data.signals.slice(0, 30) : []).map((s) => ({
       state: s.state,
       message: text(s.message, 300),

@@ -1,0 +1,90 @@
+import { errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
+
+const api = globalThis.browser ?? globalThis.chrome;
+const lang = pickLang(navigator.language);
+const $ = (id) => document.getElementById(id);
+
+// Everything is written with textContent: nothing received from the network
+// is ever interpreted as HTML.
+function status(key) {
+  $("status").textContent = key ? t(lang, key) : "";
+}
+
+function fill(state, items) {
+  const list = $("l-" + state);
+  list.replaceChildren();
+  for (const s of items) {
+    const li = document.createElement("li");
+    li.textContent = s.message;
+    list.append(li);
+  }
+  return items.length > 0;
+}
+
+function render(report) {
+  status("");
+  $("verdict").className = "verdict " + report.verdict;
+  $("label").textContent = report.label || report.verdict;
+  $("domain").textContent = report.domain;
+  $("figures").textContent = `${t(lang, "score")} ${report.score}/100 · ${report.coverage} % ${t(lang, "coverage")}`;
+  const by = (state) => report.signals.filter((s) => s.state === state);
+  $("h-hit").textContent = t(lang, "findings");
+  $("h-hit").hidden = !fill("hit", by("hit"));
+  $("h-unknown").textContent = t(lang, "unknowns");
+  $("h-unknown").hidden = !fill("unknown", by("unknown"));
+  $("h-clear").textContent = t(lang, "clears");
+  $("d-clear").hidden = !fill("clear", by("clear"));
+  $("disclaimer").textContent = t(lang, "disclaimer");
+  $("result").hidden = false;
+}
+
+function askForSetup() {
+  status("setup");
+  const button = $("options");
+  button.textContent = t(lang, "openOptions");
+  button.hidden = false;
+  button.addEventListener("click", () => api.runtime.openOptionsPage());
+}
+
+async function main() {
+  const { server, token } = await api.storage.local.get(["server", "token"]);
+  if (!server || !validToken(token)) return askForSetup();
+
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  const origin = originOf(tab?.url);
+  if (!origin) return status("notAShop");
+
+  status("checking");
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 30000);
+  let response;
+  try {
+    response = await fetch(server + "/v1/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ url: origin, lang }),
+      // The token must never follow a redirect to another address, and no
+      // cookie or referrer accompanies the request.
+      redirect: "error",
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: abort.signal,
+    });
+  } catch {
+    return status("errNetwork");
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) return status(errorKey(response.status));
+  let report = null;
+  try {
+    report = parseReport(await response.json());
+  } catch {
+    // fall through
+  }
+  if (!report) return status("errServer");
+  render(report);
+}
+
+main().catch(() => status("errServer"));

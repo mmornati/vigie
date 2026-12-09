@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Vigie",
+  "version": "0.1.0",
+  "description": "Avant de payer : un avis sur la boutique en ligne ouverte, donné par votre serveur Vigie.",
+  "icons": { "16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "Vigie",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "48": "icons/icon-48.png" }
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "permissions": ["activeTab", "storage"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "browser_specific_settings": {
+    "gecko": { "id": "vigie@mmornati.vigie", "strict_min_version": "128.0" }
+  }
+}

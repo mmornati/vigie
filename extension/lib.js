@@ -1,0 +1,168 @@
+// Pure helpers shared by the popup and the options page. No browser API is
+// used here, so this file is unit-tested with Node.
+
+const TOKEN = /^vg_[0-9a-f]{8}_[A-Za-z0-9_-]{43}$/;
+
+/** True when s has the shape of a Vigie token. */
+export function validToken(s) {
+  return typeof s === "string" && TOKEN.test(s);
+}
+
+/**
+ * The address sent to the server for a tab: the site's origin only. The path
+ * and query of the page the person is reading never leave the browser.
+ * Returns null for pages that are not public web pages.
+ */
+export function originOf(tabUrl) {
+  let u;
+  try {
+    u = new URL(tabUrl);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (!u.hostname.includes(".") || u.username || u.password) return null;
+  return u.protocol + "//" + u.hostname + "/";
+}
+
+/**
+ * Validates the server address typed in the options. HTTPS is required,
+ * except for a server on this machine. Returns {origin, pattern} or {error}.
+ */
+export function normalizeServer(input) {
+  let u;
+  try {
+    u = new URL(String(input).trim());
+  } catch {
+    return { error: "invalid" };
+  }
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return { error: "https" };
+  if (u.username || u.password) return { error: "invalid" };
+  return { origin: u.origin, pattern: u.protocol + "//" + u.hostname + "/*" };
+}
+
+/**
+ * The token to store when the settings are saved. A saved token belongs to
+ * the server it was entered for: it is reused only if the address has not
+ * changed. Pointing the extension at another server requires typing a token
+ * again, so an old one is never sent somewhere new. Returns null when no
+ * acceptable token is available.
+ */
+export function tokenToSave(typed, saved, newOrigin) {
+  const fresh = String(typed || "").trim();
+  if (fresh) return validToken(fresh) ? fresh : null;
+  if (saved && saved.server === newOrigin && validToken(saved.token)) return saved.token;
+  return null;
+}
+
+const ORDER = { hit: 0, unknown: 1, clear: 2 };
+
+/** Signals with something to say first: findings, then what could not be checked. */
+export function sortSignals(signals) {
+  return [...(signals || [])]
+    .filter((s) => s && s.state in ORDER)
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || (b.penalty || 0) - (a.penalty || 0));
+}
+
+/** Message key for a failed request. */
+export function errorKey(status) {
+  if (status === 401) return "errToken";
+  if (status === 429) return "errRate";
+  if (status === 503) return "errBusy";
+  if (status === 400) return "errRefused";
+  return "errServer";
+}
+
+const VERDICTS = new Set(["green", "orange", "red", "unknown", "established"]);
+
+/**
+ * Checks the shape of a server answer before anything is displayed. The
+ * server is trusted, but a wrong address in the options could point at
+ * anything: only expected fields with expected types get through.
+ */
+export function parseReport(data) {
+  if (!data || typeof data !== "object" || !VERDICTS.has(data.verdict)) return null;
+  const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+  const num = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0);
+  return {
+    verdict: data.verdict,
+    label: text(data.verdict_label, 60),
+    domain: text(data.domain, 255),
+    score: num(data.score),
+    coverage: num(data.coverage),
+    signals: sortSignals(Array.isArray(data.signals) ? data.signals.slice(0, 30) : []).map((s) => ({
+      state: s.state,
+      message: text(s.message, 300),
+    })),
+  };
+}
+
+const STRINGS = {
+  fr: {
+    setup: "Indiquez l'adresse de votre serveur Vigie et votre jeton.",
+    openOptions: "Ouvrir les réglages",
+    notAShop: "Cette page n'est pas un site web public.",
+    checking: "Analyse en cours…",
+    score: "Score",
+    coverage: "vérifications possibles",
+    findings: "Ce qui a été trouvé",
+    unknowns: "Ce qui n'a pas pu être vérifié",
+    clears: "Ce qui est en ordre",
+    errToken: "Jeton refusé. Vérifiez-le dans les réglages.",
+    errRate: "Trop de demandes. Réessayez plus tard.",
+    errBusy: "Le serveur est occupé. Réessayez dans un instant.",
+    errRefused: "Cette adresse ne peut pas être analysée.",
+    errServer: "Le serveur Vigie ne répond pas correctement.",
+    errNetwork: "Impossible de joindre le serveur Vigie.",
+    disclaimer: "Avis automatique, à titre indicatif. Aucun signal n'est une preuve.",
+    optServer: "Adresse du serveur",
+    optToken: "Jeton personnel",
+    optSave: "Enregistrer",
+    optSaved: "Réglages enregistrés.",
+    optBadServer: "Adresse invalide.",
+    optNeedHttps: "L'adresse doit commencer par https://",
+    optBadToken: "Ce jeton n'a pas la bonne forme.",
+    optDenied: "L'autorisation de contacter ce serveur a été refusée.",
+    optTokenKept: "Un jeton est enregistré pour ce serveur. Laissez vide pour le conserver.",
+    optNewServer: "Nouvelle adresse de serveur : saisissez le jeton correspondant.",
+  },
+  en: {
+    setup: "Enter your Vigie server address and your token.",
+    openOptions: "Open settings",
+    notAShop: "This page is not a public website.",
+    checking: "Checking…",
+    score: "Score",
+    coverage: "of checks could be run",
+    findings: "What was found",
+    unknowns: "What could not be checked",
+    clears: "What looks fine",
+    errToken: "Token refused. Check it in the settings.",
+    errRate: "Too many requests. Try again later.",
+    errBusy: "The server is busy. Try again in a moment.",
+    errRefused: "This address cannot be analysed.",
+    errServer: "The Vigie server did not answer properly.",
+    errNetwork: "Cannot reach the Vigie server.",
+    disclaimer: "Automated opinion, for guidance only. No signal is proof.",
+    optServer: "Server address",
+    optToken: "Personal token",
+    optSave: "Save",
+    optSaved: "Settings saved.",
+    optBadServer: "Invalid address.",
+    optNeedHttps: "The address must start with https://",
+    optBadToken: "This token does not have the right shape.",
+    optDenied: "Permission to contact this server was refused.",
+    optTokenKept: "A token is saved for this server. Leave empty to keep it.",
+    optNewServer: "New server address: enter the token for it.",
+  },
+};
+
+/** "fr" for French browsers, "en" otherwise. */
+export function pickLang(tag) {
+  return String(tag || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
+/** UI string for a key. */
+export function t(lang, key) {
+  return (STRINGS[lang] || STRINGS.en)[key] || key;
+}

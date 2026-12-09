@@ -37,6 +37,7 @@ func TestEvaluate(t *testing.T) {
 		{"unreachable site", []signals.Result{c("S1", 30), c("S2", 20)}, false, false, Unknown, 100},
 		{"red wins over low coverage", []signals.Result{h("S1", 30, 30), h("S7", 30, 30), u("S5", 20), u("S13", 25), u("S3", 25), u("S8", 15)}, true, false, Red, 40},
 		{"established site ignores heuristics", []signals.Result{h("S5", 20, 20), h("S10", 15, 15), h("S8", 15, 15), h("S9", 10, 10), h("S6", 5, 5)}, true, true, Established, 35},
+		{"established does not excuse two strong signals", []signals.Result{h("S13", 25, 25), h("S7", 30, 30), c("S1", 30)}, true, true, Red, 45},
 		{"score floors at zero", []signals.Result{h("S1", 30, 30), h("S7", 30, 30), h("S13", 25, 25), h("S3", 25, 25)}, true, false, Red, 0},
 		{"no signal at all", nil, true, false, Unknown, 100},
 	}

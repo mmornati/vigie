@@ -62,9 +62,15 @@ func Evaluate(results []signals.Result, reachable, established bool) Outcome {
 		out.Coverage = float64(known) / float64(total)
 	}
 	switch {
+	case strong >= strongForRed:
+		// Hard evidence wins over reputation: an established domain does not
+		// excuse a seller nobody can identify or reach.
+		out.Verdict = Red
 	case established:
+		// Soft heuristics (discounts, return wording) misfire on large
+		// retailers and are ignored for them.
 		out.Verdict = Established
-	case out.Score < redBelow || strong >= strongForRed:
+	case out.Score < redBelow:
 		out.Verdict = Red
 	case !reachable || out.Coverage < minCoverage:
 		out.Verdict = Unknown

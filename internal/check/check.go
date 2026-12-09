@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -80,7 +81,10 @@ func NewChecker(f *netguard.Fetcher, rc *rdap.Client, deadline time.Duration) *C
 
 // Report is the outcome of one analysis.
 type Report struct {
-	Domain    string          `json:"domain"`
+	Domain string `json:"domain"`
+	// Host is the analysed host without a leading "www.". Reports are cached
+	// per host: a subdomain never inherits its parent's result.
+	Host      string          `json:"host"`
 	Reachable bool            `json:"reachable"`
 	Platform  string          `json:"platform,omitempty"`
 	Verdict   scoring.Verdict `json:"verdict"`
@@ -108,8 +112,15 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	defer cancel()
 
 	ev := signals.Evidence{Now: now().UTC(), Domain: target.Domain, Networks: c.Networks}
-	if rep := c.cached(ctx, target.Domain, ev.Now); rep != nil {
-		return rep, nil
+	// The cache may answer before any fetch only for a bare site address: a
+	// deeper URL can be a redirector (ad link, shortener) whose destination
+	// is unknown until it has been followed.
+	host := hostKey(target.Host)
+	bare := (target.URL.Path == "" || target.URL.Path == "/") && target.URL.RawQuery == ""
+	if bare {
+		if rep := c.cached(ctx, host, ev.Now); rep != nil {
+			return rep, nil
+		}
 	}
 
 	// The first fetch may cross domains (ad links, shorteners); the analysed
@@ -126,8 +137,9 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		}
 	}
 	sess.Restrict(ev.Domain)
-	if ev.Domain != target.Domain {
-		if rep := c.cached(ctx, ev.Domain, ev.Now); rep != nil {
+	if final := finalHost(home, host); final != host || !bare {
+		host = final
+		if rep := c.cached(ctx, host, ev.Now); rep != nil {
 			return rep, nil
 		}
 	}
@@ -156,7 +168,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 			}()
 			go func() {
 				defer inner.Done()
-				ev.Mail = c.mail(ctx, ev.Legal)
+				ev.Mail = c.mail(ctx, ev.Domain, ev.Legal)
 			}()
 			if st, perr := products.Collect(ctx, sess.Get, snap.BaseURL, snap.Platform); perr == nil {
 				ev.Products = &st
@@ -166,12 +178,14 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	}
 	wg.Wait()
 
-	rep := &Report{Domain: ev.Domain, Reachable: ev.Snapshot != nil, CheckedAt: ev.Now}
+	rep := &Report{Domain: ev.Domain, Host: host, Reachable: ev.Snapshot != nil, CheckedAt: ev.Now}
 	if ev.Snapshot != nil {
 		rep.Platform = ev.Snapshot.Platform
 	}
 	rep.Signals = signals.All(ev)
-	established := ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)
+	// Only the site's main host can be "established": a subdomain of a famous
+	// domain may be rented out or user-controlled.
+	established := host == ev.Domain && ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)
 	out := scoring.Evaluate(rep.Signals, rep.Reachable, established)
 	rep.Verdict, rep.Score, rep.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
 	c.store(ctx, rep)
@@ -197,24 +211,61 @@ func (c *Checker) company(ctx context.Context, f legal.Facts) signals.CompanyEvi
 	return ev
 }
 
-// mail checks the first contact address found.
-func (c *Checker) mail(ctx context.Context, f legal.Facts) signals.MailEvidence {
+// publicMailboxes are large mailbox providers. Shops with no mail of their
+// own use them, and they answer RCPT precisely, so probing them is useful.
+var publicMailboxes = map[string]bool{
+	"gmail.com": true, "googlemail.com": true, "outlook.com": true, "outlook.fr": true,
+	"hotmail.com": true, "hotmail.fr": true, "live.com": true, "live.fr": true, "msn.com": true,
+	"yahoo.com": true, "yahoo.fr": true, "icloud.com": true, "me.com": true, "proton.me": true,
+	"protonmail.com": true, "gmx.com": true, "gmx.fr": true, "orange.fr": true, "wanadoo.fr": true,
+	"free.fr": true, "sfr.fr": true, "laposte.net": true,
+}
+
+// mail checks the first contact address found. The SMTP dialogue is only
+// opened towards the shop's own domain or a large public mailbox provider:
+// a page must not be able to point Vigie's probe at an arbitrary third
+// party's mail server. Other domains get the DNS check alone.
+func (c *Checker) mail(ctx context.Context, shopDomain string, f legal.Facts) signals.MailEvidence {
 	if c.Mail == nil || len(f.Emails) == 0 {
 		return signals.MailEvidence{}
 	}
-	return signals.MailEvidence{Checked: true, Probed: c.MailProbes, Outcome: c.Mail.Check(ctx, f.Emails[0])}
+	address := f.Emails[0]
+	domain := strings.ToLower(address[strings.LastIndexByte(address, '@')+1:])
+	probe := c.MailProbes && (domain == shopDomain || strings.HasSuffix(domain, "."+shopDomain) || publicMailboxes[domain])
+	checker := *c.Mail
+	if !probe {
+		checker.Dial = nil
+	}
+	return signals.MailEvidence{Checked: true, Probed: probe, Outcome: checker.Check(ctx, address)}
 }
 
-func (c *Checker) cached(ctx context.Context, domain string, now time.Time) *Report {
+// hostKey is the cache key of a host: lower case, without a leading "www.".
+func hostKey(host string) string {
+	return strings.TrimPrefix(strings.ToLower(host), "www.")
+}
+
+// finalHost is the host the first fetch ended on, or fallback when the
+// fetch failed.
+func finalHost(home *netguard.Response, fallback string) string {
+	if home == nil || home.URL == nil {
+		return fallback
+	}
+	if t, err := netguard.ParseTarget(home.URL.String()); err == nil {
+		return hostKey(t.Host)
+	}
+	return fallback
+}
+
+func (c *Checker) cached(ctx context.Context, host string, now time.Time) *Report {
 	if c.Cache == nil {
 		return nil
 	}
-	raw, ok, err := c.Cache.GetReport(ctx, domain, now)
+	raw, ok, err := c.Cache.GetReport(ctx, host, now)
 	if err != nil || !ok {
 		return nil
 	}
 	var rep Report
-	if json.Unmarshal(raw, &rep) != nil || rep.Domain != domain {
+	if json.Unmarshal(raw, &rep) != nil || rep.Host != host {
 		return nil
 	}
 	rep.Cached = true
@@ -234,5 +285,5 @@ func (c *Checker) store(ctx context.Context, rep *Report) {
 		ttl = cacheTTLUnknown
 	}
 	// A cache failure must not fail the check.
-	_ = c.Cache.PutReport(context.WithoutCancel(ctx), rep.Domain, raw, rep.CheckedAt, ttl)
+	_ = c.Cache.PutReport(context.WithoutCancel(ctx), rep.Host, raw, rep.CheckedAt, ttl)
 }

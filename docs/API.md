@@ -30,7 +30,8 @@ Content-Type: application/json
   "signals": [
     {"id": "S1", "state": "hit", "penalty": 20, "code": "domain_age_lt_6m",
      "params": {"months": 4}, "message": "Le nom de domaine a été créé il y a 4 mois."}
-  ]
+  ],
+  "text": "Risque élevé — shop.example\nScore 10/100 · 85 % des vérifications ont pu être faites\n• Le nom de domaine a été créé il y a 4 mois."
 }
 ```
 
@@ -41,7 +42,8 @@ Messages are built by the server from fixed sentences; no text from the analysed
 When the optional model layer is on, the response also has `"model": {"decide": "ok", "extract": "not_needed",
 "truncated": false}` (each role is `ok`, `failed`, `budget_exhausted` or `not_needed`). A signal raised only by
 a model's unquoted answer carries `"probable": true` in `params`, and its message says so. A model can add a
-`hit`; it can never remove one. `"summary"` is a short plain-text notice in the requested language, present only
+`hit`; it can never remove one. `"text"` is the whole answer as a few plain lines (verdict and site, score and coverage, then one line per
+`hit`), for clients that can only display a string, such as a phone shortcut. `"summary"` is a short plain-text notice in the requested language, present only
 when `VIGIE_LLM_SUMMARY=on` and something was found. In background mode `"model": {"pending": true}` means the
 models are still working: check the same site again later to get their additions.
 

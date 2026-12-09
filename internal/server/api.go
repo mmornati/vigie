@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -101,6 +102,26 @@ type checkResponse struct {
 	// Summary is a short notice in the requested language, when a model
 	// wrote one. Plain text: clients must not render it as markup.
 	Summary string `json:"summary,omitempty"`
+	// Text is the whole answer as a few plain lines, for clients that can
+	// only display a string (phone shortcuts): verdict, site, score, then
+	// one line per hit. Built from Vigie's own messages only.
+	Text string `json:"text"`
+}
+
+// plainText renders a response for clients that only show a string.
+func plainText(out checkResponse, lang string) string {
+	var b strings.Builder
+	checked := "of checks could be run"
+	if lang == "fr" {
+		checked = "des vérifications ont pu être faites"
+	}
+	fmt.Fprintf(&b, "%s — %s\nScore %d/100 · %d %% %s", out.VerdictLabel, out.Domain, out.Score, out.Coverage, checked)
+	for _, s := range out.Signals {
+		if s.State == "hit" {
+			b.WriteString("\n• " + s.Message)
+		}
+	}
+	return b.String()
 }
 
 // handleCheck is POST /v1/check. Order matters: nothing about the request is
@@ -212,6 +233,7 @@ func view(rep *check.Report, lang string) checkResponse {
 			Message: i18n.Message(lang, s.Code, s.Params),
 		})
 	}
+	out.Text = plainText(out, lang)
 	return out
 }
 

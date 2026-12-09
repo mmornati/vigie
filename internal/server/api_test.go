@@ -371,3 +371,18 @@ func TestNoCheckEndpointWithoutAuthentication(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainText(t *testing.T) {
+	out := checkResponse{Domain: "boutique-fixture.fr", VerdictLabel: "Risque élevé", Score: 0, Coverage: 90, Signals: []signalView{
+		{State: "hit", Message: "Le nom de domaine a été créé il y a 4 mois."},
+		{State: "clear", Message: "Le vendeur est identifié."},
+		{State: "unknown", Message: "Non vérifié."},
+	}}
+	want := "Risque élevé — boutique-fixture.fr\nScore 0/100 · 90 % des vérifications ont pu être faites\n• Le nom de domaine a été créé il y a 4 mois."
+	if got := plainText(out, "fr"); got != want {
+		t.Fatalf("plainText:\n got %q\nwant %q", got, want)
+	}
+	if got := plainText(checkResponse{Domain: "a.fr", VerdictLabel: "No worrying signal", Score: 100, Coverage: 80}, "en"); got != "No worrying signal — a.fr\nScore 100/100 · 80 % of checks could be run" {
+		t.Fatalf("plainText en: %q", got)
+	}
+}

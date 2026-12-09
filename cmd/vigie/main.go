@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net"
@@ -12,7 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mmornati/vigie/data"
+	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/config"
+	"github.com/mmornati/vigie/internal/netguard"
+	"github.com/mmornati/vigie/internal/rdap"
 	"github.com/mmornati/vigie/internal/server"
 )
 
@@ -31,13 +36,15 @@ func run(args []string) int {
 	switch cmd {
 	case "serve":
 		return serve()
+	case "check":
+		return checkCmd(args[1:])
 	case "healthcheck":
 		return healthcheck()
 	case "version":
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check <url>|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -75,5 +82,51 @@ func healthcheck() int {
 	if resp.StatusCode != http.StatusOK {
 		return 1
 	}
+	return 0
+}
+
+// registrantSalt keys the hashes of registrant e-mail addresses. It is a
+// fixed, public value: the hashes only need to be comparable across
+// instances, and they keep raw addresses out of storage and of the repo.
+const registrantSalt = "vigie-registrant-v1"
+
+// newChecker builds the analysis pipeline from the configuration.
+func newChecker(cfg config.Config) (*check.Checker, error) {
+	rc, err := rdap.NewClient(data.RDAPBootstrap, registrantSalt)
+	if err != nil {
+		return nil, err
+	}
+	f := netguard.NewFetcher(netguard.Options{
+		Policy:    netguard.Policy{Extra: cfg.DenyIPs},
+		UserAgent: "Vigie/" + version + " (+https://github.com/mmornati/vigie)",
+	})
+	return check.NewChecker(f, rc, cfg.CheckDeadline), nil
+}
+
+// checkCmd analyses one shop from the command line and prints the report.
+// It is the operator's way to test the pipeline without the HTTP API.
+func checkCmd(args []string) int {
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: vigie check <url>")
+		return 2
+	}
+	cfg, err := config.FromEnv()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "invalid configuration:", err)
+		return 2
+	}
+	c, err := newChecker(cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	rep, err := c.Check(context.Background(), args[0])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "refused:", err)
+		return 1
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(rep)
 	return 0
 }

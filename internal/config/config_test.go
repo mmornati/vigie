@@ -23,6 +23,7 @@ func TestFromEnvRejectsBadValues(t *testing.T) {
 		"zero deadline": {"VIGIE_CHECK_DEADLINE_SECONDS", "0"},
 		"huge deadline": {"VIGIE_CHECK_DEADLINE_SECONDS", "3600"},
 		"text deadline": {"VIGIE_CHECK_DEADLINE_SECONDS", "soon"},
+		"bad deny list": {"VIGIE_DENY_IPS", "1.2.3.4,nope"},
 	}
 	for name, kv := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -31,5 +32,13 @@ func TestFromEnvRejectsBadValues(t *testing.T) {
 				t.Fatal("expected an error")
 			}
 		})
+	}
+}
+
+func TestFromEnvDenyIPs(t *testing.T) {
+	t.Setenv("VIGIE_DENY_IPS", "203.0.114.10, 2001:41d0::/32")
+	c, err := FromEnv()
+	if err != nil || len(c.DenyIPs) != 2 {
+		t.Fatalf("DenyIPs=%v err=%v", c.DenyIPs, err)
 	}
 }

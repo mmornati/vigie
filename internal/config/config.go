@@ -4,9 +4,12 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/mmornati/vigie/internal/netguard"
 )
 
 // Config holds every runtime setting. Secrets never live here in M0.
@@ -15,6 +18,9 @@ type Config struct {
 	ListenAddr string
 	// CheckDeadline bounds one whole shop analysis.
 	CheckDeadline time.Duration
+	// DenyIPs are extra addresses the fetcher must never contact, typically
+	// this server's own public addresses (plan 5.2).
+	DenyIPs []netip.Prefix
 }
 
 // FromEnv builds a Config from VIGIE_* variables, applying defaults and
@@ -34,6 +40,11 @@ func FromEnv() (Config, error) {
 		}
 		c.CheckDeadline = time.Duration(n) * time.Second
 	}
+	deny, err := netguard.ParseDenyList(os.Getenv("VIGIE_DENY_IPS"))
+	if err != nil {
+		return Config{}, fmt.Errorf("VIGIE_DENY_IPS: %w", err)
+	}
+	c.DenyIPs = deny
 	return c, nil
 }
 

@@ -1,0 +1,249 @@
+// Package legal extracts the seller's identity from legal-notice text with
+// plain patterns. Everything it returns is treated as untrusted data and is
+// re-verified elsewhere (Luhn, registries).
+package legal
+
+import (
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Facts is what the patterns found. Empty fields mean "not found".
+type Facts struct {
+	// CompanyName is the best candidate for the legal entity's name.
+	CompanyName string
+	// Country is the ISO 3166-1 alpha-2 code of the legal entity's seat.
+	Country string
+	// SIREN and SIRET are French identifiers that pass the Luhn check.
+	SIREN []string
+	SIRET []string
+	// InvalidFR are numbers presented as SIREN/SIRET that fail the Luhn check.
+	InvalidFR []string
+	// VAT are EU VAT numbers, upper-case without spaces.
+	VAT []string
+	// KVK are Dutch chamber-of-commerce numbers.
+	KVK    []string
+	Emails []string
+	Phones []string
+	// Placeholder is true when the text contains unfilled template markers.
+	Placeholder bool
+}
+
+// HasIdentifier reports whether any registration number was found.
+func (f Facts) HasIdentifier() bool {
+	return len(f.SIREN)+len(f.SIRET)+len(f.InvalidFR)+len(f.VAT)+len(f.KVK) > 0
+}
+
+// HasEntity reports whether a legal entity is identifiable at all.
+func (f Facts) HasEntity() bool { return f.CompanyName != "" || f.HasIdentifier() }
+
+var (
+	reFRID  = regexp.MustCompile(`(?i)\b(?:siret|siren|r\.?c\.?s\.?|registre du commerce)\b[^0-9\n]{0,60}((?:\d[ .\x{00a0}\x{202f}]?){8,13}\d)`)
+	reVAT   = regexp.MustCompile(`\b(FR[0-9A-Z]{2} ?\d{9}|NL\d{9}B\d{2}|DE\d{9}|BE[01]\d{9}|LU\d{8}|IT\d{11}|ES[A-Z0-9]\d{7}[A-Z0-9]|IE\d{7}[A-Z]{1,2}|PL\d{10}|DK\d{8}|PT\d{9}|AT ?U\d{8}|EE\d{9}|LT\d{9,12}|BG\d{9,10}|CY\d{8}[A-Z])\b`)
+	reKVK   = regexp.MustCompile(`(?i)\b(?:kvk|k\.v\.k\.|kamer van koophandel|chamber of commerce|chambre de commerce)\b[^0-9\n]{0,80}(\d{8})\b`)
+	reEmail = regexp.MustCompile(`\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}\b`)
+	// International numbers need + or 00; French national numbers are strict.
+	rePhone = regexp.MustCompile(`(?:\+|\b00)[1-9]\d{0,2}[ .\x{00a0}-]?(?:\(0\)[ .-]?)?\d(?:[ .\x{00a0}-]?\d){6,11}\b|\b0[1-9](?:[ .\x{00a0}-]?\d{2}){4}\b`)
+
+	rePlaceholder = regexp.MustCompile(`(?i)\[(?:insert|ins[ée]rer|votre|your|nom|adresse|company|soci[ée]t[ée]|num[ée]ro)[^\]\n]{0,40}\]|lorem ipsum|\{\{\s*shop\.|xxx+ ?xxx+|\b0{9}\b`)
+
+	// reCompany captures the name that follows a labelling phrase, up to the
+	// end of the line or the first separator.
+	reCompany = regexp.MustCompile(`(?i)(?:édité et exploité par|edité et exploité par|est édité par|édité par|exploité par|exploités? par|raison sociale|dénomination sociale|nom de la société|nom de l'entreprise|company name|legal name|operated by|bedrijfsnaam|handelsnaam)\s*:?\s*(?:la société |the company )?([^\n,;:(]{2,80})`)
+
+	// reSeat finds a country named shortly after a word that introduces the
+	// registered office, which avoids picking up shipping-country lists.
+	reSeat = regexp.MustCompile(`(?i)(?:si[èe]ge(?: social)?|adresse de l'entreprise|adresse du si[èe]ge|registered (?:office|address)|company address|immatricul[ée]e? (?:aux|en|au|à)|soci[ée]t[ée] de droit|[ée]tablie? (?:aux|en|au|à)|vestigingsadres|gevestigd)[^\n]{0,160}`)
+)
+
+// countries maps a matching pattern to an ISO code. Order matters only for
+// readability; all are tried.
+var countries = []struct {
+	code string
+	re   *regexp.Regexp
+}{
+	{"NL", regexp.MustCompile(`(?i)\b(?:pays-bas|nederland|the netherlands|netherlands|néerlandais|niederlande)\b`)},
+	{"FR", regexp.MustCompile(`(?i)\bfrance\b`)},
+	{"BE", regexp.MustCompile(`(?i)\b(?:belgique|belgium|belgië)\b`)},
+	{"DE", regexp.MustCompile(`(?i)\b(?:allemagne|germany|deutschland)\b`)},
+	{"ES", regexp.MustCompile(`(?i)\b(?:espagne|spain|españa)\b`)},
+	{"IT", regexp.MustCompile(`(?i)\b(?:italie|italy|italia)\b`)},
+	{"LU", regexp.MustCompile(`(?i)\bluxembourg\b`)},
+	{"IE", regexp.MustCompile(`(?i)\b(?:irlande|ireland)\b`)},
+	{"GB", regexp.MustCompile(`(?i)\b(?:royaume-uni|united kingdom|england|angleterre)\b`)},
+	{"US", regexp.MustCompile(`(?i)\b(?:états-unis|etats-unis|united states|u\.s\.a\.)\b|\bUSA\b`)},
+	{"CN", regexp.MustCompile(`(?i)\b(?:chine|china|shenzhen|guangzhou|guangdong)\b`)},
+	{"HK", regexp.MustCompile(`(?i)\bhong[ -]?kong\b`)},
+	{"SG", regexp.MustCompile(`(?i)\b(?:singapour|singapore)\b`)},
+	{"AE", regexp.MustCompile(`(?i)\b(?:dubai|dubaï|émirats arabes unis|united arab emirates)\b`)},
+	{"CY", regexp.MustCompile(`(?i)\b(?:chypre|cyprus)\b`)},
+	{"EE", regexp.MustCompile(`(?i)\b(?:estonie|estonia)\b`)},
+	{"PL", regexp.MustCompile(`(?i)\b(?:pologne|poland)\b`)},
+	{"LT", regexp.MustCompile(`(?i)\b(?:lituanie|lithuania)\b`)},
+	{"BG", regexp.MustCompile(`(?i)\b(?:bulgarie|bulgaria)\b`)},
+	{"CH", regexp.MustCompile(`(?i)\b(?:suisse|switzerland|schweiz)\b`)},
+}
+
+// maxInput bounds the text handed to the patterns.
+const maxInput = 400_000
+
+// Extract runs every pattern over text.
+func Extract(text string) Facts {
+	if len(text) > maxInput {
+		text = text[:maxInput]
+	}
+	var f Facts
+
+	for _, m := range reFRID.FindAllStringSubmatch(text, 20) {
+		d := digits(m[1])
+		switch {
+		case len(d) == 14 && luhn(d):
+			f.SIRET = appendUnique(f.SIRET, d)
+			f.SIREN = appendUnique(f.SIREN, d[:9])
+		case len(d) == 9 && luhn(d):
+			f.SIREN = appendUnique(f.SIREN, d)
+		case len(d) == 9 || len(d) == 14:
+			f.InvalidFR = appendUnique(f.InvalidFR, d)
+		}
+	}
+	for _, m := range reVAT.FindAllString(text, 20) {
+		f.VAT = appendUnique(f.VAT, strings.ReplaceAll(m, " ", ""))
+	}
+	for _, m := range reKVK.FindAllStringSubmatch(text, 20) {
+		f.KVK = appendUnique(f.KVK, m[1])
+	}
+	for _, m := range reEmail.FindAllString(text, 50) {
+		m = strings.ToLower(m)
+		if !ignoredEmail(m) {
+			f.Emails = appendUnique(f.Emails, m)
+		}
+	}
+	for _, m := range rePhone.FindAllString(text, 20) {
+		f.Phones = appendUnique(f.Phones, digitsPlus(m))
+	}
+	f.Placeholder = rePlaceholder.MatchString(text)
+	f.CompanyName = companyName(text)
+	f.Country = seatCountry(text, f)
+	return f
+}
+
+func companyName(text string) string {
+	for _, m := range reCompany.FindAllStringSubmatch(text, 10) {
+		name := strings.Trim(strings.TrimSpace(m[1]), " .-–—\"«»'")
+		// Cut at phrases that continue the sentence rather than the name.
+		for _, stop := range []string{" exerçant", " dont le", " immatricul", " société ", " au capital", " sous le", " ayant", " qui ", " which ", " registered", " numéro", " nom commercial"} {
+			if i := strings.Index(strings.ToLower(name), stop); i > 0 {
+				name = strings.TrimSpace(name[:i])
+			}
+		}
+		if n := len([]rune(name)); n >= 2 && n <= 80 && !strings.Contains(name, "@") {
+			return name
+		}
+	}
+	return ""
+}
+
+func seatCountry(text string, f Facts) string {
+	// 1. A country named right after a "registered office" marker.
+	for _, seat := range reSeat.FindAllString(text, 10) {
+		best, pos := "", len(seat)+1
+		for _, c := range countries {
+			if loc := c.re.FindStringIndex(seat); loc != nil && loc[0] < pos {
+				best, pos = c.code, loc[0]
+			}
+		}
+		if best != "" {
+			return best
+		}
+	}
+	// 2. The identifiers themselves designate a country.
+	switch {
+	case len(f.KVK) > 0:
+		return "NL"
+	case len(f.SIREN) > 0:
+		return "FR"
+	case len(f.VAT) > 0:
+		cc := f.VAT[0][:2]
+		if cc == "AT" || len(cc) == 2 {
+			return cc
+		}
+	}
+	return ""
+}
+
+// CountriesMentioned lists every country code named anywhere in text, sorted.
+func CountriesMentioned(text string) []string {
+	if len(text) > maxInput {
+		text = text[:maxInput]
+	}
+	var out []string
+	for _, c := range countries {
+		if c.re.MatchString(text) {
+			out = append(out, c.code)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// luhn reports whether the digit string passes the Luhn checksum used by
+// SIREN and SIRET numbers.
+func luhn(d string) bool {
+	sum := 0
+	double := false
+	for i := len(d) - 1; i >= 0; i-- {
+		n := int(d[i] - '0')
+		if double {
+			n *= 2
+			if n > 9 {
+				n -= 9
+			}
+		}
+		sum += n
+		double = !double
+	}
+	return sum%10 == 0
+}
+
+// ValidSIREN reports whether s is nine digits passing the Luhn check.
+func ValidSIREN(s string) bool { return len(s) == 9 && digits(s) == s && luhn(s) }
+
+func digits(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func digitsPlus(s string) string {
+	d := digits(s)
+	if strings.HasPrefix(strings.TrimSpace(s), "+") {
+		return "+" + d
+	}
+	return d
+}
+
+func ignoredEmail(e string) bool {
+	for _, suffix := range []string{"@example.com", "@sentry.io", ".png", ".jpg", ".webp", ".gif", ".svg", "@shopify.com", "@2x.png"} {
+		if strings.HasSuffix(e, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func appendUnique(list []string, v string) []string {
+	for _, x := range list {
+		if x == v {
+			return list
+		}
+	}
+	if len(list) >= 20 {
+		return list
+	}
+	return append(list, v)
+}

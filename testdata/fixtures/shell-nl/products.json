@@ -1,0 +1,514 @@
+{
+ "products": [
+  {
+   "id": 1000,
+   "title": "Robe modèle 1",
+   "handle": "robe-1",
+   "created_at": "2026-08-10T10:00:00+02:00",
+   "published_at": "2026-08-10T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5000,
+     "title": "M",
+     "price": "29.95",
+     "compare_at_price": "59.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1001,
+   "title": "Robe modèle 2",
+   "handle": "robe-2",
+   "created_at": "2026-08-11T10:00:00+02:00",
+   "published_at": "2026-08-11T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5001,
+     "title": "M",
+     "price": "30.95",
+     "compare_at_price": "61.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1002,
+   "title": "Robe modèle 3",
+   "handle": "robe-3",
+   "created_at": "2026-08-12T10:00:00+02:00",
+   "published_at": "2026-08-12T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5002,
+     "title": "M",
+     "price": "31.95",
+     "compare_at_price": "63.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1003,
+   "title": "Robe modèle 4",
+   "handle": "robe-4",
+   "created_at": "2026-08-13T10:00:00+02:00",
+   "published_at": "2026-08-13T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5003,
+     "title": "M",
+     "price": "32.95",
+     "compare_at_price": "65.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1004,
+   "title": "Robe modèle 5",
+   "handle": "robe-5",
+   "created_at": "2026-08-14T10:00:00+02:00",
+   "published_at": "2026-08-14T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5004,
+     "title": "M",
+     "price": "33.95",
+     "compare_at_price": "67.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1005,
+   "title": "Robe modèle 6",
+   "handle": "robe-6",
+   "created_at": "2026-08-15T10:00:00+02:00",
+   "published_at": "2026-08-15T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5005,
+     "title": "M",
+     "price": "34.95",
+     "compare_at_price": "69.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1006,
+   "title": "Robe modèle 7",
+   "handle": "robe-7",
+   "created_at": "2026-08-16T10:00:00+02:00",
+   "published_at": "2026-08-16T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5006,
+     "title": "M",
+     "price": "35.95",
+     "compare_at_price": "71.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1007,
+   "title": "Robe modèle 8",
+   "handle": "robe-8",
+   "created_at": "2026-08-17T10:00:00+02:00",
+   "published_at": "2026-08-17T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5007,
+     "title": "M",
+     "price": "36.95",
+     "compare_at_price": "73.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1008,
+   "title": "Robe modèle 9",
+   "handle": "robe-9",
+   "created_at": "2026-08-18T10:00:00+02:00",
+   "published_at": "2026-08-18T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5008,
+     "title": "M",
+     "price": "37.95",
+     "compare_at_price": "75.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1009,
+   "title": "Robe modèle 10",
+   "handle": "robe-10",
+   "created_at": "2026-08-19T10:00:00+02:00",
+   "published_at": "2026-08-19T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5009,
+     "title": "M",
+     "price": "38.95",
+     "compare_at_price": "77.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1010,
+   "title": "Robe modèle 11",
+   "handle": "robe-11",
+   "created_at": "2026-08-20T10:00:00+02:00",
+   "published_at": "2026-08-20T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5010,
+     "title": "M",
+     "price": "39.95",
+     "compare_at_price": "79.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1011,
+   "title": "Robe modèle 12",
+   "handle": "robe-12",
+   "created_at": "2026-08-21T10:00:00+02:00",
+   "published_at": "2026-08-21T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5011,
+     "title": "M",
+     "price": "40.95",
+     "compare_at_price": "81.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1012,
+   "title": "Robe modèle 13",
+   "handle": "robe-13",
+   "created_at": "2026-08-22T10:00:00+02:00",
+   "published_at": "2026-08-22T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5012,
+     "title": "M",
+     "price": "41.95",
+     "compare_at_price": "83.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1013,
+   "title": "Robe modèle 14",
+   "handle": "robe-14",
+   "created_at": "2026-08-23T10:00:00+02:00",
+   "published_at": "2026-08-23T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5013,
+     "title": "M",
+     "price": "42.95",
+     "compare_at_price": "85.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1014,
+   "title": "Robe modèle 15",
+   "handle": "robe-15",
+   "created_at": "2026-08-24T10:00:00+02:00",
+   "published_at": "2026-08-24T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5014,
+     "title": "M",
+     "price": "43.95",
+     "compare_at_price": "87.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1015,
+   "title": "Robe modèle 16",
+   "handle": "robe-16",
+   "created_at": "2026-08-10T10:00:00+02:00",
+   "published_at": "2026-08-10T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5015,
+     "title": "M",
+     "price": "44.95",
+     "compare_at_price": "89.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1016,
+   "title": "Robe modèle 17",
+   "handle": "robe-17",
+   "created_at": "2026-08-11T10:00:00+02:00",
+   "published_at": "2026-08-11T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5016,
+     "title": "M",
+     "price": "45.95",
+     "compare_at_price": "91.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1017,
+   "title": "Robe modèle 18",
+   "handle": "robe-18",
+   "created_at": "2026-08-12T10:00:00+02:00",
+   "published_at": "2026-08-12T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5017,
+     "title": "M",
+     "price": "46.95",
+     "compare_at_price": "93.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1018,
+   "title": "Robe modèle 19",
+   "handle": "robe-19",
+   "created_at": "2026-08-13T10:00:00+02:00",
+   "published_at": "2026-08-13T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5018,
+     "title": "M",
+     "price": "47.95",
+     "compare_at_price": "95.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1019,
+   "title": "Robe modèle 20",
+   "handle": "robe-20",
+   "created_at": "2026-08-14T10:00:00+02:00",
+   "published_at": "2026-08-14T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5019,
+     "title": "M",
+     "price": "48.95",
+     "compare_at_price": "97.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1020,
+   "title": "Robe modèle 21",
+   "handle": "robe-21",
+   "created_at": "2026-08-15T10:00:00+02:00",
+   "published_at": "2026-08-15T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5020,
+     "title": "M",
+     "price": "49.95",
+     "compare_at_price": "99.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1021,
+   "title": "Robe modèle 22",
+   "handle": "robe-22",
+   "created_at": "2026-08-16T10:00:00+02:00",
+   "published_at": "2026-08-16T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5021,
+     "title": "M",
+     "price": "50.95",
+     "compare_at_price": "101.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1022,
+   "title": "Robe modèle 23",
+   "handle": "robe-23",
+   "created_at": "2026-08-17T10:00:00+02:00",
+   "published_at": "2026-08-17T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5022,
+     "title": "M",
+     "price": "51.95",
+     "compare_at_price": "103.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1023,
+   "title": "Robe modèle 24",
+   "handle": "robe-24",
+   "created_at": "2026-08-18T10:00:00+02:00",
+   "published_at": "2026-08-18T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5023,
+     "title": "M",
+     "price": "52.95",
+     "compare_at_price": "105.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1024,
+   "title": "Robe modèle 25",
+   "handle": "robe-25",
+   "created_at": "2026-08-19T10:00:00+02:00",
+   "published_at": "2026-08-19T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5024,
+     "title": "M",
+     "price": "53.95",
+     "compare_at_price": "107.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1025,
+   "title": "Robe modèle 26",
+   "handle": "robe-26",
+   "created_at": "2026-08-20T10:00:00+02:00",
+   "published_at": "2026-08-20T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5025,
+     "title": "M",
+     "price": "54.95",
+     "compare_at_price": "109.90",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1026,
+   "title": "Robe modèle 27",
+   "handle": "robe-27",
+   "created_at": "2026-08-21T10:00:00+02:00",
+   "published_at": "2026-08-21T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5026,
+     "title": "M",
+     "price": "55.95",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1027,
+   "title": "Robe modèle 28",
+   "handle": "robe-28",
+   "created_at": "2026-08-22T10:00:00+02:00",
+   "published_at": "2026-08-22T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5027,
+     "title": "M",
+     "price": "56.95",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1028,
+   "title": "Robe modèle 29",
+   "handle": "robe-29",
+   "created_at": "2026-08-23T10:00:00+02:00",
+   "published_at": "2026-08-23T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5028,
+     "title": "M",
+     "price": "57.95",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1029,
+   "title": "Robe modèle 30",
+   "handle": "robe-30",
+   "created_at": "2026-08-24T10:00:00+02:00",
+   "published_at": "2026-08-24T10:00:00+02:00",
+   "vendor": "Claire Fixture",
+   "variants": [
+    {
+     "id": 5029,
+     "title": "M",
+     "price": "58.95",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  }
+ ]
+}

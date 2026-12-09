@@ -1,0 +1,11 @@
+/vigie
+/bin/
+*.test
+coverage.out
+.env
+*.sqlite
+*.db
+node_modules/
+dist/
+.DS_Store
+.claude/

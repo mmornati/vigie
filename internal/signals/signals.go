@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/internal/legal"
+	"github.com/mmornati/vigie/internal/networks"
 	"github.com/mmornati/vigie/internal/products"
 	"github.com/mmornati/vigie/internal/rdap"
 	"github.com/mmornati/vigie/internal/site"
@@ -43,6 +44,9 @@ type Evidence struct {
 	Legal    legal.Facts
 	RDAP     *rdap.Info
 	Products *products.Stats
+	Company  CompanyEvidence
+	Mail     MailEvidence
+	Networks *networks.List
 }
 
 func hit(id string, weight, penalty int, code string, params map[string]any) Result {

@@ -4,8 +4,18 @@ package data
 import _ "embed"
 
 // RDAPBootstrap is the IANA "RDAP bootstrap file for DNS" (RFC 9224),
-// fetched from https://data.iana.org/rdap/dns.json. Refresh it with
-// scripts/update-data.sh.
+// fetched from https://data.iana.org/rdap/dns.json.
 //
 //go:embed rdap-dns.json
 var RDAPBootstrap []byte
+
+// TrancoTop100k is the first 100 000 domains of the Tranco list
+// (https://tranco-list.eu), one per line, sorted bytewise.
+//
+//go:embed tranco-top100k.txt
+var TrancoTop100k string
+
+// Networks is the bundled list of known shop networks (see docs/NETWORKS.md).
+//
+//go:embed networks.json
+var Networks []byte

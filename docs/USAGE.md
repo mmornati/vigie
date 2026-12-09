@@ -21,7 +21,8 @@ The popup shows the verdict, the score, the share of checks that could be run, t
 found, what could not be checked, and what looks fine.
 
 The extension acts only when you click. It sends the site's address, never the page, and it can contact one
-server only: yours. Safari is not packaged yet; on an iPhone use the Shortcut below.
+server only: yours. For Safari on a Mac, a locally signed build is attached to each
+[release](https://github.com/mmornati/vigie/releases); on an iPhone use the Shortcut below.
 
 ## Phone
 

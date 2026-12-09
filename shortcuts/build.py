@@ -25,6 +25,27 @@ STR = {
 }
 OBJ = "￼"  # placeholder replaced by an attachment
 
+# The page shown for an answer, as a web page in Quick Look. The first line
+# (verdict and site) sits in a band of the verdict's colour; the second
+# (score, coverage) is muted; the rest are the reasons. No script, no remote
+# resource.
+PAGE_HEAD = (
+    '<!doctype html><html><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><style>'
+    ":root{color-scheme:light dark;--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--mute:#5b6675;--band:#5b6675}"
+    "@media(prefers-color-scheme:dark){:root{--bg:#0a1220;--card:#131d2e;--ink:#e8ecf2;--mute:#9aa6b8}}"
+    "body{margin:0;padding:18px;background:var(--bg);color:var(--ink);"
+    "font:18px/1.4 -apple-system,system-ui,Helvetica,sans-serif}"
+    "main{background:var(--card);border-radius:18px;overflow:hidden;max-width:620px;margin:0 auto;padding-bottom:10px}"
+    "p{margin:0;padding:11px 20px}"
+    "p:first-child{background:var(--band);color:#fff;font-size:24px;font-weight:700;line-height:1.25;padding:20px}"
+    "p:nth-child(2){color:var(--mute);font-size:15px;padding:14px 20px 8px}"
+    "p:nth-child(n+3){padding-left:34px;text-indent:-13px}"
+    ".red{--band:#c62828}.orange{--band:#c2660a}.green{--band:#2e7d32}"
+    '</style></head><body><main class="'
+)
+PAGE_TAIL = "</p></main></body></html>"
+
 
 def token(parts):
     """A text made of strings and variable references."""
@@ -62,7 +83,7 @@ def action(identifier, **params):
 def build(lang):
     s = STR[lang]
     ids = {k: str(uuid.uuid5(uuid.NAMESPACE_URL, "vigie-shortcut-" + k)).upper() for k in
-           ("server", "token", "host", "http", "text", "error", "if")}
+           ("server", "token", "host", "http", "text", "error", "if", "amp", "lt", "par", "verdict", "html", "file")}
     shared = {"Type": "ExtensionInput"}
     actions = [
         action("gettext", UUID=ids["server"], WFTextActionText="https://vigie.example.org"),
@@ -77,8 +98,19 @@ def build(lang):
         action("getvalueforkey", UUID=ids["text"], WFDictionaryKey="text", WFInput=attachment(output(ids["http"], "Contents of URL"))),
         action("conditional", GroupingIdentifier=ids["if"], WFControlFlowMode=0, WFCondition=100,
                WFInput={"Type": "Variable", "Variable": attachment(output(ids["text"], "Dictionary Value"))}),
-        action("alert", WFAlertActionTitle=s["title"], WFAlertActionCancelButtonShown=False,
-               WFAlertActionMessage=token([output(ids["text"], "Dictionary Value")])),
+        # The answer becomes a small web page, shown full screen: an alert cuts
+        # long answers. The text is escaped first, so nothing in it is markup.
+        action("text.replace", UUID=ids["amp"], WFReplaceTextFind="&", WFReplaceTextReplace="&amp;",
+               WFReplaceTextRegularExpression=False, WFInput=token([output(ids["text"], "Dictionary Value")])),
+        action("text.replace", UUID=ids["lt"], WFReplaceTextFind="<", WFReplaceTextReplace="&lt;",
+               WFReplaceTextRegularExpression=False, WFInput=token([output(ids["amp"], "Updated Text")])),
+        action("text.replace", UUID=ids["par"], WFReplaceTextFind="\n", WFReplaceTextReplace="</p><p>",
+               WFReplaceTextRegularExpression=False, WFInput=token([output(ids["lt"], "Updated Text")])),
+        action("getvalueforkey", UUID=ids["verdict"], WFDictionaryKey="verdict", WFInput=attachment(output(ids["http"], "Contents of URL"))),
+        action("gettext", UUID=ids["html"], WFTextActionText=token(
+            [PAGE_HEAD, output(ids["verdict"], "Dictionary Value"), '"><p>', output(ids["par"], "Updated Text"), PAGE_TAIL])),
+        action("setitemname", UUID=ids["file"], WFName="Vigie.html", WFInput=attachment(output(ids["html"], "Text"))),
+        action("previewdocument", WFInput=attachment(output(ids["file"], "Renamed Item"))),
         action("conditional", GroupingIdentifier=ids["if"], WFControlFlowMode=1),
         action("getvalueforkey", UUID=ids["error"], WFDictionaryKey="error", WFInput=attachment(output(ids["http"], "Contents of URL"))),
         action("alert", WFAlertActionTitle=s["title"], WFAlertActionCancelButtonShown=False,

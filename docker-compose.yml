@@ -1,0 +1,23 @@
+# Hardened reference deployment (plan 5.5). Coolify can use this file directly.
+services:
+  vigie:
+    build: .
+    image: vigie:local
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    environment:
+      VIGIE_LISTEN_ADDR: ":8080"
+    ports:
+      # Bound to localhost: the reverse proxy (Traefik) terminates TLS in front.
+      - "127.0.0.1:8080:8080"
+    networks: [vigie]
+
+networks:
+  # Dedicated network: never attach this service to other applications' networks.
+  vigie: {}

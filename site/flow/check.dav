@@ -1,0 +1,88 @@
+dav 1
+title "Vigie: what happens when someone checks a shop"
+
+// One check, from the family member's click to the verdict.
+
+group family "Your family" [color: teal] {
+  node ext "Browser extension" [icon: browser, sub: "Chrome, Firefox"]
+  node phone "Phone" [icon: mobile, sub: "Share sheet shortcut"]
+}
+
+group server "Your server" [color: blue] {
+  node api "Vigie API" [icon: api, sub: "one token per person"]
+  node guard "Guarded fetcher" [icon: firewall, sub: "no private addresses"]
+  node signals "13 signals" [icon: logic, sub: "hit, clear or unknown"]
+  node score "Score and verdict" [icon: monitor, sub: "plain code, no model"]
+  node cache "Cache" [icon: database, sub: "SQLite, 24 hours"]
+}
+
+group internet "Public internet" [color: gray] {
+  node shop "The shop" [icon: external, sub: "its public pages"]
+  node rdap "Domain registry" [icon: search, sub: "RDAP"]
+  node registers "Company registers" [icon: storage, sub: "SIREN, EU VAT"]
+  node mx "Shop mail server" [icon: mail, sub: "does the mailbox exist?"]
+}
+
+group models "Optional models" [color: purple] {
+  node decide "Decision model" [icon: ai, sub: "yes or no, with a probability"]
+  node write "Generative model" [icon: chat, sub: "legal name, short summary"]
+}
+
+ext --> api : "HTTPS"
+phone --> api : "HTTPS"
+api --> cache : "Lookup"
+api --> guard : "Fetch"
+guard --> shop : "Pages"
+guard --> rdap : "RDAP"
+guard --> registers : "Registers"
+guard --> mx : "SMTP"
+guard --> signals : "Evidence"
+signals --> score : "Results"
+signals --> decide : "Questions"
+signals --> write : "Extraction"
+score --> write : "Summary"
+score --> api : "Verdict"
+
+step "Someone is about to pay" {
+  desc "A family member opens the extension or shares the page from their phone. Only the address of the site is sent, with their personal token."
+  animate ext --> api : "POST /v1/check" [icon: key, desc: "The site address and a personal token. Never the page content."] {
+    code json "Request" ```
+      {"url": "https://boutique-fixture.fr/", "lang": "en"}
+    ```
+  }
+  animate phone --> api : "POST /v1/check" [icon: key, parallel: true, desc: "Same call from the phone share sheet"]
+  animate api <-> cache : "Already checked today?" [desc: "A recent result is served without touching the shop"]
+}
+
+step "Vigie reads the shop, carefully" {
+  desc "Every request goes through a fetcher that refuses private addresses, follows at most three redirects and stops at a size and time budget. No script from the shop is ever run."
+  animate api --> guard : "Fetch" [desc: "Every outgoing request goes through the guard"]
+  animate guard <-> shop : "Home, legal notice, returns, shipping" [icon: file, desc: "At most fifteen requests, five megabytes in total"]
+  animate guard <-> rdap : "When was the domain registered?" [parallel: true, desc: "A domain a few months old is a strong signal"]
+  animate guard <-> registers : "Does this company exist?" [desc: "Only the registration number leaves the server"]
+  animate guard <-> mx : "Does the contact mailbox exist?" [parallel: true, desc: "Optional. No message is ever sent."]
+}
+
+step "Thirteen signals, one score" {
+  desc "Each signal is a hit, a clear or an unknown. Unknown is never a silent pass: it lowers coverage, and a shop with low coverage is never green."
+  animate guard --> signals : "Evidence" [desc: "Pages, registry answers and prices, all treated as untrusted data"]
+  animate signals --> score : "Hits, clears, unknowns" [icon: sheet, desc: "Two strong hits, or a score under forty, means high risk"]
+  state score [badge: "RED", color: red]
+}
+
+step "Optional: models may add a reason, never remove one" {
+  desc "A model answers narrow questions about the pages. A result is kept only when it adds a hit. A page that talks the model into vouching for the shop changes nothing."
+  state models [color: purple]
+  animate signals <-> decide : "Does the shop ship from Asia?" [color: purple, desc: "Counted only above a probability threshold"]
+  animate signals <-> write : "Who operates this shop?" [color: purple, parallel: true, desc: "A name counts only if it is quoted from the page"]
+  animate score --> write : "Findings to summarise" [color: purple, desc: "Vigie's own sentences. Never page text."]
+}
+
+step "The verdict comes back" {
+  desc "A colour, a score, how much could be checked, and the reasons in plain words. The result is kept for a day."
+  state score [badge: "RED", color: red]
+  animate score --> api : "Verdict and reasons" [desc: "Reason codes with numbers, never text taken from the shop"]
+  animate api --> cache : "Keep for 24 hours" [desc: "Thirty minutes when the shop could not be read"]
+  animate api --> ext : "High risk, with the reasons" [color: red, desc: "Shown as plain text in the popup"]
+  animate api --> phone : "High risk, with the reasons" [color: red, parallel: true, desc: "Shown as a notification on the phone"]
+}

@@ -1,0 +1,72 @@
+# Use it
+
+Vigie has no web page of its own. It is a server you ask from the place you already are. Everything below
+needs two things from whoever runs the server: **its address** and **your personal token**.
+
+## Browser extension
+
+For Chrome, Edge, Brave and Firefox (128 or later).
+
+1. Get the `extension/` folder of the [repository](https://github.com/mmornati/vigie/tree/main/extension).
+2. **Chrome, Edge, Brave**: open `chrome://extensions`, enable *Developer mode*, choose *Load unpacked* and
+   select the folder. **Firefox**: open `about:debugging#/runtime/this-firefox`, choose *Load Temporary
+   Add-on* and select `manifest.json` (a temporary add-on is removed when Firefox closes).
+3. Open the extension's settings, enter the server address and your token, and accept the permission
+   request for that server.
+4. On any shop, click the Vigie button.
+
+![The popup: verdict, score, coverage and reasons](assets/popup.png){ .shot }
+
+The popup shows the verdict, the score, the share of checks that could be run, then three lists: what was
+found, what could not be checked, and what looks fine.
+
+The extension acts only when you click. It sends the site's address, never the page, and it can contact one
+server only: yours. Safari is not packaged yet; on an iPhone use the Shortcut below.
+
+## Phone
+
+On iOS, a Shortcut in the share sheet; on Android, the free HTTP Shortcuts app. Both send the address of the
+page you share and show the answer. Step-by-step recipes: [Phones](MOBILE.md).
+
+## Command line
+
+On the machine where Vigie is built, no server or token is needed:
+
+```bash
+./vigie check -lang en https://shop.example/
+```
+
+`-json` prints the raw report. Against a running server, from anywhere:
+
+```bash
+curl -s https://vigie.example/v1/check -H "Authorization: Bearer $VIGIE_TOKEN" -H "Content-Type: application/json" -d '{"url":"https://shop.example/","lang":"en"}'
+```
+
+The full contract is in [API](API.md).
+
+## Reading the answer
+
+| Verdict | Meaning |
+|---|---|
+| **High risk** (red) | Several strong signals, or a very low score. Do not pay before you have checked by yourself. |
+| **Caution** (orange) | Some signals. Read the reasons. |
+| **No worrying signal** (green) | Nothing found, and enough could be checked. Not a guarantee. |
+| **Could not analyse** | Too little could be checked to say anything. Never shown as green. |
+| **Established site** | A long-standing, well-known site: the signals for young shops do not apply. |
+
+Each reason is a sentence written by Vigie from its own findings. Text taken from the shop is never shown as
+a reason.
+
+## For the person who runs the server
+
+Create one token per person, and revoke one without disturbing the others:
+
+```bash
+docker exec vigie /vigie token add "Mum"
+```
+
+```bash
+docker exec vigie /vigie token revoke 0a1b2c3d
+```
+
+A token is displayed once. See [Deployment](DEPLOY.md) before exposing the server.

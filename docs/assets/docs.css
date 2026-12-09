@@ -1,0 +1,17 @@
+/* Vigie colours for the documentation theme */
+:root, [data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0a1220;
+  --md-primary-fg-color--light: #13213a;
+  --md-primary-fg-color--dark: #060b14;
+  --md-accent-fg-color: #b77400;
+  --md-default-bg-color: #f5f2ea;
+  --md-typeset-a-color: #8a5a00;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0a1220;
+  --md-accent-fg-color: #f5b942;
+  --md-default-bg-color: #0f1b2e;
+  --md-typeset-a-color: #f5b942;
+}
+.md-typeset h1 { font-weight: 700; letter-spacing: -0.02em; }
+.md-typeset img.shot { max-width: 340px; border-radius: 12px; border: 1px solid rgba(125, 140, 166, .4); }

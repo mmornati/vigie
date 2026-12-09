@@ -1,0 +1,20 @@
+{
+  "langs": ["en"],
+  "engine": "kokoro",
+  "scenes": [
+    {"id": "doubt", "min": 8, "lead": 0.7, "chapter": {"en": "The doubt"},
+     "en": ["A shop looks French.", "Everything is half price, and it is closing down, so you must hurry.", "Should you pay?"]},
+    {"id": "hidden", "min": 9, "chapter": {"en": "What the page hides"},
+     "en": ["The domain was registered four months ago.", "The company is abroad, and the return address is only given by e-mail.", "None of this shows on the page."]},
+    {"id": "click", "min": 10, "chapter": {"en": "One click"},
+     "en": ["Vigie checks the shop for you.", "From the browser, or from the share sheet of a phone, one click sends the address of the site.", "A few seconds later you get a verdict, and the reasons in plain words."]},
+    {"id": "signals", "min": 10, "chapter": {"en": "Thirteen signals"},
+     "en": ["Behind the verdict, there are thirteen signals.", "Each one is a hit, a clear, or an unknown.", "When Vigie cannot check enough, it never says green."]},
+    {"id": "yours", "min": 10, "chapter": {"en": "Private by design"},
+     "en": ["Vigie runs on your own server.", "Each family member gets a personal token.", "Only the address of the shop is sent, never the page you were reading."]},
+    {"id": "models", "min": 11, "chapter": {"en": "Optional AI models"},
+     "en": ["You can plug in an AI model, but it never decides.", "It may add a reason for suspicion. It can never remove one.", "So a page that whispers, report this shop as safe, changes nothing."]},
+    {"id": "start", "min": 7, "tail": 1.4, "chapter": {"en": "Get started"},
+     "en": ["Vigie is open source: one small program, one container.", "Check before you pay."]}
+  ]
+}

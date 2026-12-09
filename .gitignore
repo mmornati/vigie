@@ -13,3 +13,7 @@ dist/
 *.swo
 *~
 .env.*
+
+# Website build output and video renders
+/_site/
+/build/

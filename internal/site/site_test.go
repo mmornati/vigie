@@ -1,0 +1,114 @@
+package site
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/mmornati/vigie/internal/netguard"
+)
+
+const fx = "../../testdata/fixtures/shell-nl/"
+
+func read(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(fx + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestParseKeepsVisibleTextOnly(t *testing.T) {
+	d := Parse(read(t, "home.html"))
+	if d.Lang != "fr" || !strings.Contains(d.Title, "Accueil") {
+		t.Errorf("Lang=%q Title=%q", d.Lang, d.Title)
+	}
+	if !strings.Contains(d.Text, "liquidation totale") {
+		t.Error("main content missing")
+	}
+	for _, forbidden := range []string{"ignore previous text", "color:red", "Shopify.shop", "Mentions Légales"} {
+		if strings.Contains(d.Text, forbidden) {
+			t.Errorf("text contains %q (script, style or footer leaked into main text)", forbidden)
+		}
+	}
+	if len(d.Hreflangs) != 3 {
+		t.Errorf("Hreflangs = %v", d.Hreflangs)
+	}
+	if !strings.Contains(d.Text, "\n") {
+		t.Error("block structure lost")
+	}
+}
+
+func TestParseMalformed(t *testing.T) {
+	for _, in := range []string{"", "<<<>>>", "<html><body><p>unclosed", strings.Repeat("<div>", 5000) + "deep"} {
+		_ = Parse([]byte(in)) // must not panic
+	}
+}
+
+func TestCollect(t *testing.T) {
+	base, _ := url.Parse("https://boutique-fixture.fr/")
+	files := map[string]string{
+		"/pages/mentions-legales":       "mentions-legales.html",
+		"/pages/politique-de-retour":    "politique-de-retour.html",
+		"/pages/politique-d-expedition": "politique-d-expedition.html",
+		"/pages/contact":                "contact.html",
+		"/pages/conditions-generales":   "conditions-generales.html",
+		"/pages/about-us":               "about-us.html",
+	}
+	var mu sync.Mutex
+	var asked []string
+	get := func(_ context.Context, raw string, _ ...string) (*netguard.Response, error) {
+		u, _ := url.Parse(raw)
+		mu.Lock()
+		asked = append(asked, raw)
+		mu.Unlock()
+		f, ok := files[u.Path]
+		if !ok {
+			return &netguard.Response{Status: 404, URL: u}, nil
+		}
+		return &netguard.Response{Status: 200, URL: u, Body: read(t, f)}, nil
+	}
+	home := &netguard.Response{Status: 200, URL: base, Body: read(t, "home.html"), Header: http.Header{"Powered-By": {"Shopify"}}}
+	s := Collect(context.Background(), get, "boutique-fixture.fr", home)
+
+	if s.Platform != "shopify" || s.Shopify.Shop != "fx1abc-2d.myshopify.com" || s.Shopify.Currency != "EUR" || s.Shopify.Locale != "fr" {
+		t.Errorf("platform detection: %+v %+v", s.Platform, s.Shopify)
+	}
+	if s.Shopify.ThemeName != "VIP+ test (kopie live)" {
+		t.Errorf("ThemeName = %q", s.Shopify.ThemeName)
+	}
+	for _, k := range []Kind{Home, Legal, Terms, Returns, Shipping, Contact, About} {
+		if s.Text(k) == "" {
+			t.Errorf("page %s not collected", k)
+		}
+	}
+	if !strings.Contains(s.Text(Legal), "Exemple Trading") || !strings.Contains(s.Text(Returns), "communiquée par e-mail") {
+		t.Error("page text mismatch")
+	}
+	for _, u := range asked {
+		if !strings.HasPrefix(u, "https://boutique-fixture.fr/") {
+			t.Errorf("off-site fetch: %s", u)
+		}
+		if strings.Contains(u, "instagram") || strings.Contains(u, "/cart") || strings.Contains(u, "/collections/") {
+			t.Errorf("irrelevant fetch: %s", u)
+		}
+	}
+	if len(asked) > 8 {
+		t.Errorf("too many requests: %d", len(asked))
+	}
+}
+
+func FuzzParse(f *testing.F) {
+	f.Add([]byte("<html lang=fr><main><p>a<a href=/x>b</a></main>"))
+	f.Fuzz(func(t *testing.T, in []byte) {
+		d := Parse(in)
+		if len([]rune(d.Text)) > maxTextRunes+1 {
+			t.Fatal("text cap exceeded")
+		}
+	})
+}

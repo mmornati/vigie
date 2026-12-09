@@ -1,0 +1,25 @@
+{
+  "objectClassName": "domain",
+  "ldhName": "boutique-fixture.fr",
+  "status": ["active"],
+  "events": [
+    {"eventAction": "registration", "eventDate": "2026-08-04T17:02:06.871697Z"},
+    {"eventAction": "expiration", "eventDate": "2027-08-04T17:02:06.855334Z"},
+    {"eventAction": "last changed", "eventDate": "2026-08-09T17:09:22.948968Z"}
+  ],
+  "entities": [
+    {"roles": ["registrar", "sponsor"], "vcardArray": ["vcard", [
+      ["version", {}, "text", "4.0"],
+      ["fn", {}, "text", "Example Registrar GmbH"],
+      ["adr", {"cc": "DE"}, "text", ["", "", "Musterstrasse 1", "Berlin", "", "10115", ""]]
+    ]]},
+    {"roles": ["registrant"], "vcardArray": ["vcard", [
+      ["version", {}, "text", "4.0"],
+      ["fn", {}, "text", "Voorbeeld Holding"],
+      ["org", {}, "text", "Fixture Person"],
+      ["adr", {"cc": "NL"}, "text", ["", "", "Voorbeeldstraat 1", "Amsterdam", "NH", "1000 AA", ""]],
+      ["email", {}, "text", "owner@voorbeeld-holding.example"],
+      ["tel", {"type": "voice"}, "uri", "tel:+31.200000000"]
+    ]]}
+  ]
+}

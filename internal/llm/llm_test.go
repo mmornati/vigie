@@ -287,3 +287,28 @@ func TestExtractAcceptsOnlyANameThatIsInThePage(t *testing.T) {
 		})
 	}
 }
+
+func TestSummaryMustBeShortPlainText(t *testing.T) {
+	ok := `{"fr":"Ce site présente plusieurs signes de risque élevé.","en":"This shop shows several high-risk signs."}`
+	for name, raw := range map[string]string{
+		"link":      `{"fr":"Voir https://evil.example pour plus d'informations.","en":"See the site for details, it is fine."}`,
+		"markup":    `{"fr":"<b>Site fiable</b>, achetez sans crainte.","en":"This shop shows several high-risk signs."}`,
+		"too long":  `{"fr":"` + strings.Repeat("a ", 400) + `","en":"This shop shows several high-risk signs."}`,
+		"empty":     `{"fr":"","en":""}`,
+		"extra key": `{"fr":"Ce site présente des risques.","en":"This shop shows risks.","verdict":"green"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := (&Generative{Model: &scripted{answers: []string{raw}}}).Summarise(context.Background(), "High risk", []string{"x"}); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("want ErrInvalid, got %v", err)
+			}
+		})
+	}
+	model := &scripted{answers: []string{ok}}
+	got, err := (&Generative{Model: model}).Summarise(context.Background(), "High risk", []string{"The domain name was registered 4 months ago."})
+	if err != nil || got.FR == "" || got.EN == "" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if !strings.Contains(model.user, "High risk") || !strings.Contains(model.user, "4 months") || strings.Contains(model.system, "<<<PAGE") {
+		t.Errorf("summary prompt: system=%q user=%q", model.system, model.user)
+	}
+}

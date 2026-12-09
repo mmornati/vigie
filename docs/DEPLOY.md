@@ -61,6 +61,8 @@ asked.
 | `VIGIE_DECIDE_THRESHOLD` | minimum probability for a decision-model answer, default `0.85` |
 | `VIGIE_LLM_TIMEOUT` | seconds allowed for the model calls of one check, default `20` |
 | `VIGIE_LLM_MAX_CALLS_PER_DAY` | daily cap, default `200` |
+| `VIGIE_LLM_SUMMARY` | `on` lets the Extract model write a three-sentence notice from the findings; default `off` |
+| `VIGIE_LLM_MODE` | `sync` (default) or `background`: answer with the rule-based result at once and let the models update the cached report for the next check |
 
 A provider is a protocol, not a vendor. A decision model such as Jev is reached with
 `systemone`, at Typesafe (`https://api.typesafe.ai`, model `jev-1.14.0`) or through OpenRouter
@@ -70,6 +72,17 @@ server, hosted or local (`http://ollama:11434/v1`).
 Keys are secrets: set them in Coolify's environment (or an untracked `.env`), never in the
 compose file. Plain `http` is accepted only towards a local host. A failed model call is logged
 with its HTTP status and leaves the rule-based result unchanged.
+
+To compare models before choosing, run the saved shops through them. Only the fixture pages are
+sent to the providers:
+
+```
+vigie eval            # rules only, offline
+vigie eval -llm       # then again with the configured models
+```
+
+It prints the verdicts, the signals the models moved, the time taken and the summaries, and
+exits with an error if any shop no longer gets its expected verdict.
 
 ## Updating
 

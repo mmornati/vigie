@@ -48,6 +48,11 @@ type Config struct {
 	LLMTimeout time.Duration
 	// LLMMaxCallsPerDay is the hard daily cap across both roles.
 	LLMMaxCallsPerDay int
+	// LLMBackground returns the rule-based result at once and lets the
+	// models update the cached report afterwards.
+	LLMBackground bool
+	// LLMSummary lets the Extract model write a short notice of the findings.
+	LLMSummary bool
 }
 
 // Model providers. A provider is a wire protocol, not a vendor.
@@ -143,7 +148,25 @@ func FromEnv() (Config, error) {
 			return Config{}, fmt.Errorf("VIGIE_DECIDE_THRESHOLD: must be a number between 0.5 and 1")
 		}
 	}
-	timeout, err := intEnv("VIGIE_LLM_TIMEOUT", 20, 1, 120)
+	switch v := os.Getenv("VIGIE_LLM_MODE"); v {
+	case "", "sync":
+	case "background":
+		c.LLMBackground = true
+	default:
+		return Config{}, fmt.Errorf("VIGIE_LLM_MODE: must be \"sync\" or \"background\"")
+	}
+	switch v := os.Getenv("VIGIE_LLM_SUMMARY"); v {
+	case "", "off":
+	case "on":
+		if !c.Extract.Enabled() {
+			return Config{}, fmt.Errorf("VIGIE_LLM_SUMMARY=on needs VIGIE_EXTRACT_PROVIDER: only a generative model can write")
+		}
+		c.LLMSummary = true
+	default:
+		return Config{}, fmt.Errorf("VIGIE_LLM_SUMMARY: must be \"on\" or \"off\"")
+	}
+	// A slow local model in background mode may need minutes.
+	timeout, err := intEnv("VIGIE_LLM_TIMEOUT", 20, 1, 600)
 	if err != nil {
 		return Config{}, err
 	}

@@ -25,3 +25,5 @@ li::before { position: absolute; left: 2px; font-weight: 700; }
 #l-unknown li::before { content: "?"; color: var(--muted); }
 #l-clear li::before { content: "✓"; color: #2e7d32; }
 .disclaimer { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+
+.summary { margin: 0 0 10px; font-size: 13px; line-height: 1.4; }

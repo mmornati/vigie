@@ -163,3 +163,94 @@ func TestOnlyBoundedPageTextIsSent(t *testing.T) {
 		t.Fatal("the shared address reached the provider")
 	}
 }
+
+type recordingSummariser struct {
+	verdict  string
+	findings []string
+	err      error
+}
+
+func (r *recordingSummariser) Summarise(_ context.Context, verdict string, findings []string) (llm.Summary, error) {
+	r.verdict, r.findings = verdict, findings
+	return llm.Summary{FR: "Résumé de test.", EN: "Test summary."}, r.err
+}
+
+// The summary model is given Vigie's own sentences only: a shop cannot
+// address it, because nothing the shop wrote reaches it.
+func TestSummaryIsBuiltFromFindingsNotFromPages(t *testing.T) {
+	sum := &recordingSummariser{}
+	c := withModel(newChecker(t, shellNL()), nil)
+	c.Summariser, c.ModelTimeout = sum, 5*time.Second
+	rep := runCheck(t, c, "boutique-fixture.fr")
+	if rep.Summary == nil || rep.Summary.FR != "Résumé de test." || rep.Model.Summary != ModelOK {
+		t.Fatalf("summary: %+v, model %+v", rep.Summary, rep.Model)
+	}
+	if sum.verdict != "High risk" && !strings.Contains(strings.ToLower(sum.verdict), "risk") {
+		t.Errorf("verdict given: %q", sum.verdict)
+	}
+	if len(sum.findings) == 0 {
+		t.Fatal("no findings given")
+	}
+	input := strings.Join(sum.findings, "\n")
+	for _, fromSite := range []string{"Fixture", "boutique", "@", "http", "B.V."} {
+		if strings.Contains(input, fromSite) {
+			t.Errorf("site text %q reached the summary model:\n%s", fromSite, input)
+		}
+	}
+
+	// Nothing to summarise on a clean shop; a failure leaves no summary.
+	c = withModel(newChecker(t, honestFR()), nil)
+	c.Summariser, c.ModelTimeout = sum, 5*time.Second
+	if rep := runCheck(t, c, "atelier-fixture.fr"); rep.Summary != nil || rep.Model.Summary != ModelSkipped {
+		t.Errorf("clean shop: %+v %+v", rep.Summary, rep.Model)
+	}
+	c = withModel(newChecker(t, shellNL()), nil)
+	c.Summariser, c.ModelTimeout = &recordingSummariser{err: errors.New("boom")}, 5*time.Second
+	if rep := runCheck(t, c, "boutique-fixture.fr"); rep.Summary != nil || rep.Model.Summary != ModelFailed {
+		t.Errorf("failed summary: %+v %+v", rep.Summary, rep.Model)
+	}
+}
+
+func TestBackgroundModeAnswersFirstAndUpdatesTheCache(t *testing.T) {
+	release := make(chan struct{})
+	m := &blockingModel{release: release, answers: llm.Answers{llm.QShipsFromAsia: {Value: llm.Yes, Prob: 0.99}}}
+	c := withModel(newChecker(t, honestFR()), nil)
+	c.Decider, c.Background = m, true
+	c.Cache = &memCache{data: map[string][]byte{}, ttl: map[string]time.Duration{}}
+
+	first := runCheck(t, c, "atelier-fixture.fr")
+	if first.Model == nil || !first.Model.Pending || byID(first)["S9"].State != signals.Clear {
+		t.Fatalf("the first answer must be the rule-based one, marked pending: %+v", first.Model)
+	}
+	// While the model is still working, the cache serves the pending report.
+	if again := runCheck(t, c, "atelier-fixture.fr"); !again.Cached || !again.Model.Pending {
+		t.Fatalf("cached pending report: %+v", again.Model)
+	}
+	close(release)
+	c.Wait()
+	final := runCheck(t, c, "atelier-fixture.fr")
+	if !final.Cached || final.Model.Pending || final.Model.Decide != ModelOK {
+		t.Fatalf("the cached report was not updated: %+v", final.Model)
+	}
+	if s := byID(final)["S9"]; s.State != signals.Hit || final.Score >= first.Score {
+		t.Errorf("late model answer missing: %+v, score %d", s, final.Score)
+	}
+
+	// Without a cache there is nowhere to put a late result: no model call.
+	c = withModel(newChecker(t, honestFR()), nil)
+	idle := &fakeModel{}
+	c.Decider, c.Background = idle, true
+	if rep := runCheck(t, c, "atelier-fixture.fr"); len(idle.docs) != 0 || rep.Model.Pending {
+		t.Errorf("background without cache: calls=%d %+v", len(idle.docs), rep.Model)
+	}
+}
+
+type blockingModel struct {
+	release chan struct{}
+	answers llm.Answers
+}
+
+func (m *blockingModel) Decide(context.Context, llm.Document, []llm.Question) (llm.Answers, error) {
+	<-m.release
+	return m.answers, nil
+}

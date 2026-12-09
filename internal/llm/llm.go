@@ -85,6 +85,18 @@ type Extractor interface {
 	Extract(ctx context.Context, doc Document) (Facts, error)
 }
 
+// Summary is a short text in each supported language.
+type Summary struct {
+	FR string `json:"fr"`
+	EN string `json:"en"`
+}
+
+// Summariser rewrites Vigie's own findings as a few plain sentences. It is
+// never given page text.
+type Summariser interface {
+	Summarise(ctx context.Context, verdict string, findings []string) (Summary, error)
+}
+
 // Section is one page given to a model.
 type Section struct {
 	Name string

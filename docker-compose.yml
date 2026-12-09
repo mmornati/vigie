@@ -32,6 +32,8 @@ services:
       VIGIE_EXTRACT_MODEL: "${VIGIE_EXTRACT_MODEL:-}"
       VIGIE_EXTRACT_BASE_URL: "${VIGIE_EXTRACT_BASE_URL:-}"
       VIGIE_EXTRACT_API_KEY: "${VIGIE_EXTRACT_API_KEY:-}"
+      VIGIE_LLM_SUMMARY: "${VIGIE_LLM_SUMMARY:-off}"
+      VIGIE_LLM_MODE: "${VIGIE_LLM_MODE:-sync}"
     volumes:
       # Tokens (hashed) and the result cache. The only writable path.
       - vigie-data:/data

@@ -170,3 +170,22 @@ func TestKeysNeverAppearInFormattedOrLoggedConfig(t *testing.T) {
 		t.Fatalf("a key was printed: %s", out)
 	}
 }
+
+func TestModeAndSummary(t *testing.T) {
+	setRole(t, "DECIDE", "", "", "", "")
+	setRole(t, "EXTRACT", "", "", "", "")
+	t.Setenv("VIGIE_LLM_SUMMARY", "on")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("a summary needs a generative model")
+	}
+	setRole(t, "EXTRACT", "anthropic", "", "", "k")
+	t.Setenv("VIGIE_LLM_MODE", "background")
+	c, err := FromEnv()
+	if err != nil || !c.LLMSummary || !c.LLMBackground {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+	t.Setenv("VIGIE_LLM_MODE", "later")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("unknown mode accepted")
+	}
+}

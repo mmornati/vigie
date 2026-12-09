@@ -53,6 +53,9 @@ test("unexpected server answers are refused or reduced", () => {
     signals: [{ state: "hit", message: { nested: true } }, { state: "hit", message: "ok", extra: "<img src=x>" }],
     extra: "ignored",
   });
+  assert.equal(r.summary, "");
+  assert.equal(parseReport({ verdict: "red", summary: "s".repeat(5000) }).summary.length, 600);
+  assert.equal(parseReport({ verdict: "red", summary: { html: "<b>" } }).summary, "");
   assert.equal(r.label.length, 60);
   assert.equal(r.domain, "");
   assert.equal(r.score, 100);

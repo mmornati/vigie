@@ -41,7 +41,9 @@ Messages are built by the server from fixed sentences; no text from the analysed
 When the optional model layer is on, the response also has `"model": {"decide": "ok", "extract": "not_needed",
 "truncated": false}` (each role is `ok`, `failed`, `budget_exhausted` or `not_needed`). A signal raised only by
 a model's unquoted answer carries `"probable": true` in `params`, and its message says so. A model can add a
-`hit`; it can never remove one.
+`hit`; it can never remove one. `"summary"` is a short plain-text notice in the requested language, present only
+when `VIGIE_LLM_SUMMARY=on` and something was found. In background mode `"model": {"pending": true}` means the
+models are still working: check the same site again later to get their additions.
 
 | Status | `error` | Meaning |
 |---|---|---|

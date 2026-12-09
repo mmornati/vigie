@@ -27,6 +27,9 @@ function render(report) {
   $("label").textContent = report.label || report.verdict;
   $("domain").textContent = report.domain;
   $("figures").textContent = `${t(lang, "score")} ${report.score}/100 · ${report.coverage} % ${t(lang, "coverage")}`;
+  // Plain text only: textContent never interprets markup.
+  $("summary").textContent = report.summary;
+  $("summary").hidden = !report.summary;
   const by = (state) => report.signals.filter((s) => s.state === state);
   $("h-hit").textContent = t(lang, "findings");
   $("h-hit").hidden = !fill("hit", by("hit"));

@@ -1,0 +1,37 @@
+{
+  "url": "https://atelier-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "mx": [
+    "atelier-fixture.fr"
+  ],
+  "routes": {
+    "https://atelier-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://atelier-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://atelier-fixture.fr/conditions-generales-de-vente": {
+      "file": "cgv.html"
+    },
+    "https://atelier-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://atelier-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://atelier-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://atelier-fixture.fr/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.nic.fr/domain/atelier-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=123456782": {
+      "file": "registre.json"
+    }
+  }
+}

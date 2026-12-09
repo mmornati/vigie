@@ -20,7 +20,8 @@ it inspects technical and consistency signals, so it can flag a scam shop create
 
 An optional LLM layer (off by default) can extract facts from legal pages and write a short
 summary. It supports the Anthropic API, any OpenAI-compatible API (including local models)
-and decision models such as Typesafe's Jev for the yes/no questions.
+and decision models such as Typesafe's Jev for the yes/no questions, reached directly or
+through a gateway such as OpenRouter.
 The verdict itself is always computed by deterministic code.
 
 ## Status

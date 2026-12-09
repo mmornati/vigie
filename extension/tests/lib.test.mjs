@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { errorKey, normalizeServer, originOf, parseReport, pickLang, sortSignals, t, validToken } from "../lib.js";
+import { errorKey, normalizeServer, originOf, parseReport, pickLang, sortSignals, t, tokenToSave, validToken } from "../lib.js";
 
 const dir = new URL("../", import.meta.url);
 const read = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -105,4 +105,22 @@ test("the request cannot leak the token", () => {
     assert.ok(src.includes(needed), `popup.js lacks ${needed}`);
   }
   assert.ok(!src.includes("console."), "nothing is logged");
+});
+
+test("a saved token is never reused for a different server", () => {
+  const old = "vg_0a1b2c3d_" + "A".repeat(43);
+  const fresh = "vg_11111111_" + "B".repeat(43);
+  const saved = { server: "https://vigie.example.org", token: old };
+  assert.equal(tokenToSave("", saved, "https://vigie.example.org"), old);
+  assert.equal(tokenToSave("", saved, "https://evil.example.net"), null);
+  assert.equal(tokenToSave("", saved, "https://vigie.example.org:8443"), null);
+  assert.equal(tokenToSave("", saved, "http://vigie.example.org"), null);
+  assert.equal(tokenToSave(" " + fresh + " ", saved, "https://evil.example.net"), fresh);
+  assert.equal(tokenToSave("garbage", saved, "https://vigie.example.org"), null, "a bad typed token does not fall back to the saved one");
+  assert.equal(tokenToSave("", {}, "https://vigie.example.org"), null);
+  assert.equal(tokenToSave("", undefined, "https://vigie.example.org"), null);
+  // The options page goes through this function and nothing else.
+  const src = read("options.js");
+  assert.ok(src.includes("tokenToSave(typed, saved, server.origin)"));
+  assert.ok(!src.includes("|| saved.token"));
 });

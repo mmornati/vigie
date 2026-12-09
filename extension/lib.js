@@ -42,6 +42,20 @@ export function normalizeServer(input) {
   return { origin: u.origin, pattern: u.protocol + "//" + u.hostname + "/*" };
 }
 
+/**
+ * The token to store when the settings are saved. A saved token belongs to
+ * the server it was entered for: it is reused only if the address has not
+ * changed. Pointing the extension at another server requires typing a token
+ * again, so an old one is never sent somewhere new. Returns null when no
+ * acceptable token is available.
+ */
+export function tokenToSave(typed, saved, newOrigin) {
+  const fresh = String(typed || "").trim();
+  if (fresh) return validToken(fresh) ? fresh : null;
+  if (saved && saved.server === newOrigin && validToken(saved.token)) return saved.token;
+  return null;
+}
+
 const ORDER = { hit: 0, unknown: 1, clear: 2 };
 
 /** Signals with something to say first: findings, then what could not be checked. */
@@ -110,7 +124,8 @@ const STRINGS = {
     optNeedHttps: "L'adresse doit commencer par https://",
     optBadToken: "Ce jeton n'a pas la bonne forme.",
     optDenied: "L'autorisation de contacter ce serveur a été refusée.",
-    optTokenKept: "Un jeton est enregistré. Laissez vide pour le conserver.",
+    optTokenKept: "Un jeton est enregistré pour ce serveur. Laissez vide pour le conserver.",
+    optNewServer: "Nouvelle adresse de serveur : saisissez le jeton correspondant.",
   },
   en: {
     setup: "Enter your Vigie server address and your token.",
@@ -137,7 +152,8 @@ const STRINGS = {
     optNeedHttps: "The address must start with https://",
     optBadToken: "This token does not have the right shape.",
     optDenied: "Permission to contact this server was refused.",
-    optTokenKept: "A token is saved. Leave empty to keep it.",
+    optTokenKept: "A token is saved for this server. Leave empty to keep it.",
+    optNewServer: "New server address: enter the token for it.",
   },
 };
 

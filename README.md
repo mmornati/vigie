@@ -2,6 +2,10 @@
 
 > Check an online shop before you pay — a quick, explainable trust verdict for e-commerce sites.
 
+**[Website](https://mmornati.github.io/vigie/)** · **[Docs](https://mmornati.github.io/vigie/docs/)** · **[Video](https://mmornati.github.io/vigie/video/vigie/)** · **[How a check works](https://mmornati.github.io/vigie/flow/)**
+
+![The browser extension on an invented shop](docs/assets/popup.png)
+
 **Vigie** (French for *lookout*) analyses an online shop in a few seconds and tells you
 why it looks trustworthy or risky: domain age, legal notice vs. registered company,
 fake permanent discounts, unreachable contact e-mail, shipping origin, known scam-network patterns…
@@ -17,6 +21,7 @@ it inspects technical and consistency signals, so it can flag a scam shop create
 | `extension/` | WebExtension (Chrome / Edge / Firefox, Safari via Xcode converter) showing a badge |
 | `shortcuts/` | iOS Shortcut + Android "share to" setup calling the API |
 | `docs/` | Plan, architecture, signal catalogue |
+| `site/` | Landing page, narrated canvas video and workflow diagram, published with the docs on GitHub Pages |
 
 An optional LLM layer (off by default) can extract facts from legal pages and write a short
 summary. It supports the Anthropic API, any OpenAI-compatible API (including local models)

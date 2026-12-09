@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vigie: check a shop before you pay</title>
+  <meta name="description" content="Vigie is a self-hosted lookout for your family: one click on an online shop gives a verdict and the reasons behind it. Open source, private, no reviews or blacklists needed.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="Vigie: check a shop before you pay">
+  <meta property="og:description" content="A self-hosted trust verdict for online shops, with its reasons in plain words.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="assets/site.css">
+  <!-- Page views, counted without cookies on the author's server (see hit.js). -->
+  <script src="hit.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="28" height="28">Vigie</a>
+    <nav aria-label="Main">
+      <a class="opt" href="#use">How you use it</a>
+      <a class="opt" href="#flow">How it works</a>
+      <a class="opt" href="#video">Video</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/mmornati/vigie">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero dark">
+  <div class="beam" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="copy">
+      <p class="eyebrow">Self-hosted · open source</p>
+      <h1>Check a shop <em>before</em> you pay.</h1>
+      <p class="lead">Vigie is a lookout for your family. One click on an online shop gives a verdict, and the reasons behind it in plain words. It needs no reviews and no blacklist, so it can flag a shop that was created last week.</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">Run it on your server</a>
+        <a class="btn ghost" href="#video">Watch the 70-second video</a>
+      </div>
+      <ul class="facts">
+        <li>13 signals</li><li>one Go binary</li><li>one token per person</li><li>French and English</li>
+      </ul>
+    </div>
+    <figure class="shots" style="margin:0">
+      <figcaption>The browser extension, on an invented shop</figcaption>
+      <div class="shot side"><img src="assets/shots/popup-honest-fr-en.png" width="760" height="680" alt="Vigie popup on an honest shop: No worrying signal, score 100 out of 100, 77 % of checks could be run."></div>
+      <div class="shot main"><img src="assets/shots/popup-shell-nl-en.png" width="760" height="1700" alt="Vigie popup on a risky shop: High risk, score 0 out of 100, with the list of what was found: domain registered 4 months ago, 87% of products discounted, company located abroad, difficult returns, items shipped from Asia."></div>
+    </figure>
+  </div>
+</section>
+
+<section class="dark" style="background:var(--night2)">
+  <div class="wrap">
+    <p class="eyebrow">What the page hides</p>
+    <h2>The shop looks French. Everything is half price. It closes tonight.</h2>
+    <p class="lead">Nothing on the page tells you who is behind it. The facts that matter are elsewhere: in a domain registry, in a company register, in the small print of the return policy.</p>
+    <div class="facts3">
+      <div class="fact"><small>Domain registered</small><strong>4 months ago</strong><p>The registry knows. The page says "since 2012".</p></div>
+      <div class="fact"><small>Company located</small><strong>abroad</strong><p>A Paris address in the footer, a foreign company in the legal notice.</p></div>
+      <div class="fact warn"><small>Return address</small><strong>"sent by e-mail"</strong><p>Returns go to another continent, at your cost, for a partial refund.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="use">
+  <div class="wrap">
+    <p class="eyebrow">How you use it</p>
+    <h2>There is no website to visit. Vigie comes to the page you are on.</h2>
+    <p class="lead">Vigie is a small server with an API. Your family reaches it from where they already are: the browser toolbar or the share sheet of their phone. Each person gets a personal token.</p>
+    <div class="ways">
+      <div class="way"><span class="tag">Computer</span><h3>Browser extension</h3><p>Chrome, Edge, Brave and Firefox. Open the shop, click the Vigie button, read the verdict in the popup.</p><a href="https://github.com/mmornati/vigie/tree/main/extension#readme">Install the extension</a></div>
+      <div class="way"><span class="tag">iPhone, iPad</span><h3>Shortcut</h3><p>In Safari, tap Share, then "Check with Vigie". The verdict comes back as a notification.</p><a href="docs/MOBILE/">iOS recipe</a></div>
+      <div class="way"><span class="tag">Android</span><h3>Share to Vigie</h3><p>The same gesture with the free HTTP Shortcuts app: share the page, read the answer.</p><a href="docs/MOBILE/">Android recipe</a></div>
+      <div class="way"><span class="tag">Terminal, scripts</span><h3>CLI and API</h3><p><code>vigie check</code> on the command line, or one authenticated <code>POST /v1/check</code>.</p><a href="docs/API/">API reference</a></div>
+    </div>
+    <p class="note">Only the address of the site is sent, never the page you were reading, and only when you ask. The extension has no access to your browsing: it reads the current tab's address at the moment you click.</p>
+  </div>
+</section>
+
+<section id="flow" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>One check, from the click to the verdict.</h2>
+    <p class="lead">Vigie fetches the shop's public pages through a guarded fetcher, asks the domain registry and the company registers, then scores thirteen signals with plain code.</p>
+    <div class="frame">
+      <img src="flow/check.svg" width="960" height="737" loading="lazy" alt="Animated diagram in five steps. One: the extension or the phone sends the site address and a personal token to the Vigie API. Two: a guarded fetcher reads the shop's pages, the domain registry, the company registers and the shop's mail server. Three: thirteen signals produce a score and a verdict. Four: optional models may add a reason but never remove one. Five: the verdict and its reasons come back and are cached for a day.">
+      <div class="frame-foot"><span>Plays on its own, five steps.</span><a href="flow/">Open the interactive version, step by step</a></div>
+    </div>
+    <p class="caption" style="color:var(--soft)">Drawn with <a href="https://github.com/Osg-Junue/DynamicArchitectViewer">DynamicArchitectViewer</a> from <a href="https://github.com/mmornati/vigie/blob/main/site/flow/check.dav"><code>check.dav</code></a>.</p>
+  </div>
+</section>
+
+<section id="video" class="dark">
+  <div class="wrap">
+    <p class="eyebrow">Seventy seconds</p>
+    <h2>The whole idea, narrated.</h2>
+    <div class="video"><iframe src="video/vigie/?embed=1&amp;lang=en" title="Vigie explained, a short narrated video" loading="lazy" allow="fullscreen; autoplay" allowfullscreen></iframe></div>
+    <p class="caption">Not a video file: every frame is drawn in JavaScript. English voice-over with subtitles (press <code>c</code>). The shop shown is invented.</p>
+  </div>
+</section>
+
+<section id="signals">
+  <div class="wrap">
+    <p class="eyebrow">Thirteen signals</p>
+    <h2>Every verdict shows its reasons.</h2>
+    <p class="lead">Each signal ends as a hit, a clear or an unknown. Unknown is never a silent pass: it lowers coverage, and a shop Vigie could not check enough is never shown green.</p>
+    <ul class="signals">
+      <li><code>S1</code><b>Domain age</b><span>When the domain was registered, from the registry itself.</span></li>
+      <li><code>S2</code><b>Fake locality</b><span>A shop that presents itself as local while the company is abroad.</span></li>
+      <li><code>S3</code><b>Company number</b><span>Does the registration number exist in the official register?</span></li>
+      <li><code>S4</code><b>Domain holder</b><span>Is the domain held by the company named on the site?</span></li>
+      <li><code>S5</code><b>Permanent discounts</b><span>Share of discounted products and the median reduction.</span></li>
+      <li><code>S6</code><b>Phone number</b><span>Is there a number to call at all?</span></li>
+      <li><code>S7</code><b>Contact e-mail</b><span>Can the contact address actually receive mail?</span></li>
+      <li><code>S8</code><b>Return conditions</b><span>Address on request, partial refunds, returns at your cost.</span></li>
+      <li><code>S9</code><b>Shipping origin</b><span>Where parcels really leave from.</span></li>
+      <li><code>S10</code><b>Closing story</b><span>"We are closing, everything must go", on a brand-new shop.</span></li>
+      <li><code>S11</code><b>Known networks</b><span>Traits shared by shop networks, plus your own list of known ones.</span></li>
+      <li><code>S13</code><b>Legal entity</b><span>Is the seller identified in the legal notice?</span></li>
+      <li><code>S14</code><b>Catalogue age</b><span>A whole catalogue created recently on a shop that claims years of history.</span></li>
+    </ul>
+    <ul class="verdicts" aria-label="Possible verdicts">
+      <li><i style="--c:var(--red)"></i>High risk</li>
+      <li><i style="--c:var(--orange)"></i>Caution</li>
+      <li><i style="--c:var(--green)"></i>No worrying signal</li>
+      <li><i style="--c:var(--grey)"></i>Could not analyse</li>
+      <li><i style="--c:#3b6fd4"></i>Established site</li>
+    </ul>
+  </div>
+</section>
+
+<section class="dark">
+  <div class="wrap">
+    <p class="eyebrow">Built for a family, not for a market</p>
+    <h2>Private by design. Careful by default.</h2>
+    <div class="rules">
+      <div class="rule"><h3>Your server, your people</h3><p>One container, one volume. No public endpoint: every check needs a personal token, which you create and revoke per person.</p></div>
+      <div class="rule"><h3>Nothing about who asked</h3><p>The cache stores the site, the result and dates. The database keeps only a hash of each token.</p></div>
+      <div class="rule"><h3>The verdict is plain code</h3><p>Rules and a score you can read. No model decides whether a shop is safe.</p></div>
+      <div class="rule"><h3>Models may add a reason, never remove one</h3><p>The optional AI layer answers narrow questions about the pages. A page that tells the model to vouch for the shop changes nothing.</p></div>
+      <div class="rule"><h3>A guarded fetcher</h3><p>No private addresses, at most three redirects, a size and time budget, and no script from the shop is ever run.</p></div>
+      <div class="rule"><h3>Any model, or none</h3><p>Off by default. Works with the Anthropic API, any OpenAI-compatible server including local models, and decision models through a gateway.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">What it is not</p>
+    <h2>An indication, never a guarantee.</h2>
+    <div class="nots">
+      <div><h3>Not proof</h3><p>A good score does not prove a shop is honest, and a bad one does not prove a scam. Vigie shows what it found so that you decide.</p></div>
+      <div><h3>Not a review site</h3><p>It reads technical and consistency signals. It knows nothing about delivery times or product quality.</p></div>
+      <div><h3>Not a public service</h3><p>There is no hosted version and no sign-up. You run it for the people you know.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="start" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow">Get started</p>
+    <h2>Three steps to your own lookout.</h2>
+    <div class="steps">
+      <div class="step"><h3>Try a check on your machine</h3><p>Needs Go. No server, no token.</p>
+<pre>git clone https://github.com/mmornati/vigie &amp;&amp; cd vigie
+go build -o vigie ./cmd/vigie
+./vigie check -lang en https://shop.example/</pre></div>
+      <div class="step"><h3>Run the server</h3><p>Behind a reverse proxy with TLS. The <a href="docs/DEPLOY/">deployment checklist</a> lists the two variables to set.</p>
+<pre>docker compose up -d --build</pre></div>
+      <div class="step"><h3>Give each person a token</h3><p>Shown once. Paste it in the extension's options or in the phone shortcut.</p>
+<pre>docker exec vigie /vigie token add "Mum"</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="closing dark">
+  <div class="wrap">
+    <h2>Check before you pay.</h2>
+    <div class="cta">
+      <a class="btn primary" href="docs/">Read the docs</a>
+      <a class="btn ghost" href="https://github.com/mmornati/vigie">View on GitHub</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Vigie · MIT licence · an automated opinion, for guidance only</span>
+    <span><a href="docs/">Docs</a> · <a href="video/vigie/">Video</a> · <a href="flow/">Diagram</a> · <a href="https://github.com/mmornati/vigie/blob/main/SECURITY.md">Security</a></span>
+  </div>
+</footer>
+</body>
+</html>

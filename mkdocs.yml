@@ -1,0 +1,65 @@
+# Documentation site, published under /docs/ of https://mmornati.github.io/vigie/
+# (the landing page, the diagram and the video live in site/). Build: zensical build
+site_name: Vigie docs
+site_url: https://mmornati.github.io/vigie/docs/
+site_description: Check an online shop before you pay. A self-hosted trust verdict, with its reasons.
+repo_url: https://github.com/mmornati/vigie
+repo_name: mmornati/vigie
+edit_uri: edit/main/docs/
+copyright: MIT · © 2026 Vigie contributors
+docs_dir: docs
+site_dir: _site/docs
+strict: true
+
+nav:
+  - Home: index.md
+  - Use it: USAGE.md
+  - API: API.md
+  - Phones: MOBILE.md
+  - Deployment: DEPLOY.md
+  - Known networks: NETWORKS.md
+  - Design and plan: PLAN.md
+  - Website: https://mmornati.github.io/vigie/
+  - Video: https://mmornati.github.io/vigie/video/vigie/
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font: false # no external font requests
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.suggest
+    - toc.follow
+
+extra_css:
+  - assets/docs.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+# Page views, counted without cookies on the author's server (see assets/hit.js).
+extra_javascript:
+  - assets/hit.js

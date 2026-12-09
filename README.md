@@ -25,7 +25,31 @@ The verdict itself is always computed by deterministic code.
 
 ## Status
 
-🚧 Early design — see [`docs/PLAN.md`](docs/PLAN.md).
+Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine works from the
+command line; the authenticated HTTP API, the browser extension and the optional LLM layer are not there yet.
+**There is no HTTP endpoint for checks until authentication ships with it.**
+
+## Try it
+
+```bash
+go build -o vigie ./cmd/vigie
+```
+
+```bash
+./vigie check -lang en https://shop.example/
+```
+
+The report gives a verdict (`green`, `orange`, `red`, `unknown`, `established`), a score, the share of
+checks that could actually be run, and one line per signal. `-json` prints the raw report.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VIGIE_LISTEN_ADDR` | `:8080` | Address of the HTTP server |
+| `VIGIE_CHECK_DEADLINE_SECONDS` | `15` | Time limit for one analysis |
+| `VIGIE_DENY_IPS` | – | Extra addresses never contacted: **set it to the server's own public IPs** |
+| `VIGIE_DB_PATH` | – | SQLite file for the result cache (domain, result, dates; nothing about who asked) |
+| `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
+| `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 
 ## Disclaimer
 

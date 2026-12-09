@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -21,6 +22,17 @@ type Config struct {
 	// DenyIPs are extra addresses the fetcher must never contact, typically
 	// this server's own public addresses (plan 5.2).
 	DenyIPs []netip.Prefix
+	// DBPath is the SQLite file; empty disables the cache.
+	DBPath string
+	// NetworksFile replaces the bundled (empty) known-network list.
+	NetworksFile string
+	// SMTPProbe enables the SMTP dialogue of signal S7. It needs outbound
+	// port 25 and a sending identity, so it is off by default.
+	SMTPProbe bool
+	// SMTPHello is the EHLO name; it should match this server's reverse DNS.
+	SMTPHello string
+	// SMTPMailFrom is the envelope sender of the probe.
+	SMTPMailFrom string
 }
 
 // FromEnv builds a Config from VIGIE_* variables, applying defaults and
@@ -45,8 +57,27 @@ func FromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("VIGIE_DENY_IPS: %w", err)
 	}
 	c.DenyIPs = deny
+	c.DBPath = os.Getenv("VIGIE_DB_PATH")
+	c.NetworksFile = os.Getenv("VIGIE_NETWORKS_FILE")
+	switch v := os.Getenv("VIGIE_SMTP_PROBE"); v {
+	case "", "off":
+	case "on":
+		c.SMTPProbe = true
+		c.SMTPHello, c.SMTPMailFrom = os.Getenv("VIGIE_SMTP_HELO"), os.Getenv("VIGIE_SMTP_MAIL_FROM")
+		if !reHostname.MatchString(c.SMTPHello) || !reMailbox.MatchString(c.SMTPMailFrom) {
+			return Config{}, fmt.Errorf("VIGIE_SMTP_PROBE=on needs VIGIE_SMTP_HELO (a host name) and VIGIE_SMTP_MAIL_FROM (an address)")
+		}
+	default:
+		return Config{}, fmt.Errorf("VIGIE_SMTP_PROBE: must be \"on\" or \"off\"")
+	}
 	return c, nil
 }
+
+// Deliberately strict: these values are sent verbatim in SMTP commands.
+var (
+	reHostname = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$`)
+	reMailbox  = regexp.MustCompile(`^[a-zA-Z0-9._+-]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$`)
+)
 
 func getenv(key, def string) string {
 	if v := os.Getenv(key); v != "" {

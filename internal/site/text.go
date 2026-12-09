@@ -22,7 +22,9 @@ type Link struct {
 type Document struct {
 	// Text is the visible text, one block element per line. When the page
 	// has a <main> element only its content is kept.
-	Text  string
+	Text string
+	// Full is the visible text of the whole page, header and footer included.
+	Full  string
 	Lang  string
 	Title string
 	Links []Link
@@ -117,6 +119,7 @@ func Parse(body []byte) Document {
 		text = all.String()
 	}
 	doc.Text = tidy(text)
+	doc.Full = tidy(all.String())
 	return doc
 }
 

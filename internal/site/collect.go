@@ -118,7 +118,9 @@ func Collect(ctx context.Context, get Getter, domain string, home *netguard.Resp
 		Lang:      doc.Lang,
 		Title:     clip(doc.Title, 200),
 		Hreflangs: doc.Hreflangs,
-		Pages:     map[Kind]*Page{Home: {Kind: Home, URL: home.URL.String(), Text: doc.Text, Truncated: home.Truncated}},
+		// The home page keeps its header and footer: announcement bars and
+		// contact details usually live there.
+		Pages: map[Kind]*Page{Home: {Kind: Home, URL: home.URL.String(), Text: doc.Full, Truncated: home.Truncated}},
 	}
 	detectPlatform(snap, home)
 

@@ -3,6 +3,7 @@ package check
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,8 +13,10 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/data"
+	"github.com/mmornati/vigie/internal/mailcheck"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/rdap"
+	"github.com/mmornati/vigie/internal/scoring"
 	"github.com/mmornati/vigie/internal/signals"
 )
 
@@ -204,4 +207,152 @@ func (s *redirectingSession) Get(ctx context.Context, rawURL string, accept ...s
 		return s.fakeSession.Get(ctx, "https://boutique-fixture.fr/", accept...)
 	}
 	return s.fakeSession.Get(ctx, rawURL, accept...)
+}
+
+const hfx = "../../testdata/fixtures/honest-fr/"
+
+func honestFR() *fakeWeb {
+	base := "https://atelier-fixture.fr"
+	page := func(f string) route { return route{file: hfx + f, status: 200} }
+	return &fakeWeb{routes: map[string]route{
+		base + "/":                                      page("home.html"),
+		base + "/mentions-legales":                      page("mentions-legales.html"),
+		base + "/conditions-generales-de-vente":         page("cgv.html"),
+		base + "/livraison":                             page("livraison.html"),
+		base + "/retours":                               page("retours.html"),
+		base + "/contact":                               page("contact.html"),
+		base + "/a-propos":                              page("a-propos.html"),
+		"https://rdap.nic.fr/domain/atelier-fixture.fr": page("rdap.json"),
+		"https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=123456782": page("registre.json"),
+	}}
+}
+
+// stubDNS answers MX lookups for the mail check.
+type stubDNS map[string]bool
+
+func (d stubDNS) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+	if d[name] {
+		return []*net.MX{{Host: "mx." + name + ".", Pref: 10}}, nil
+	}
+	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+}
+func (d stubDNS) LookupHost(context.Context, string) ([]string, error) {
+	return nil, &net.DNSError{Err: "no such host", IsNotFound: true}
+}
+
+// TestFixtureVerdicts is the M2 acceptance test: the shell-company pattern
+// is red, the honest shop is green.
+func TestFixtureVerdicts(t *testing.T) {
+	dns := stubDNS{"atelier-fixture.fr": true, "boutique-fixture.fr": true}
+
+	c := newChecker(t, shellNL())
+	c.Mail = &mailcheck.Checker{DNS: dns}
+	rep, err := c.Check(context.Background(), "boutique-fixture.fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Verdict != scoring.Red {
+		t.Errorf("shell fixture: verdict %s, score %d, coverage %d\n%+v", rep.Verdict, rep.Score, rep.Coverage, rep.Signals)
+	}
+
+	web := honestFR()
+	c = newChecker(t, web)
+	c.Mail = &mailcheck.Checker{DNS: dns}
+	rep, err = c.Check(context.Background(), "https://atelier-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Verdict != scoring.Green || rep.Score != 100 || rep.Coverage < 50 {
+		t.Errorf("honest fixture: verdict %s, score %d, coverage %d", rep.Verdict, rep.Score, rep.Coverage)
+	}
+	got := byID(rep)
+	for id, code := range map[string]string{"S1": "domain_age_ok", "S2": "entity_in_france", "S3": "company_verified",
+		"S4": "registrant_matches", "S6": "phone_present", "S7": "email_domain_ok", "S8": "returns_policy_ok",
+		"S9": "shipping_ok", "S10": "no_closing_story", "S13": "legal_entity_named"} {
+		if got[id].State != signals.Clear || got[id].Code != code {
+			t.Errorf("%s: got %s/%s, want clear/%s", id, got[id].State, got[id].Code, code)
+		}
+	}
+	// Only the identifier went to the register; nothing else left for a third party.
+	for _, u := range web.asked {
+		ok := strings.HasPrefix(u, "https://atelier-fixture.fr/") || strings.HasPrefix(u, "https://rdap.nic.fr/") ||
+			u == "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=123456782"
+		if !ok {
+			t.Errorf("unexpected request to %s", u)
+		}
+	}
+}
+
+func TestDeadMailDomainAndFailedRegisterLookups(t *testing.T) {
+	web := honestFR()
+	delete(web.routes, "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=123456782")
+	c := newChecker(t, web)
+	c.Mail = &mailcheck.Checker{DNS: stubDNS{}}
+	rep, err := c.Check(context.Background(), "atelier-fixture.fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byID(rep)
+	if s := got["S7"]; s.State != signals.Hit || s.Code != "email_domain_no_mail" || s.Penalty != 30 {
+		t.Errorf("S7: %+v", s)
+	}
+	// A register that does not answer is "unknown", never "not found".
+	if s := got["S3"]; s.State != signals.Unknown || s.Code != "company_register_unavailable" {
+		t.Errorf("S3: %+v", s)
+	}
+}
+
+// memCache is an in-memory Cache.
+type memCache struct {
+	mu   sync.Mutex
+	data map[string][]byte
+	ttl  map[string]time.Duration
+}
+
+func (m *memCache) GetReport(_ context.Context, d string, _ time.Time) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.data[d]
+	return b, ok, nil
+}
+func (m *memCache) PutReport(_ context.Context, d string, b []byte, _ time.Time, ttl time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.data[d], m.ttl[d] = b, ttl
+	return nil
+}
+
+func TestCacheServesSecondCheckWithoutFetching(t *testing.T) {
+	web := shellNL()
+	c := newChecker(t, web)
+	cache := &memCache{data: map[string][]byte{}, ttl: map[string]time.Duration{}}
+	c.Cache = cache
+	first, err := c.Check(context.Background(), "boutique-fixture.fr")
+	if err != nil || first.Cached {
+		t.Fatalf("first: %+v %v", first, err)
+	}
+	n := len(web.asked)
+	second, err := c.Check(context.Background(), "https://www.boutique-fixture.fr/products/x?utm=1")
+	if err != nil || !second.Cached || second.Verdict != first.Verdict || second.Score != first.Score {
+		t.Fatalf("second: %+v %v", second, err)
+	}
+	if len(web.asked) != n {
+		t.Errorf("a cached check made %d requests", len(web.asked)-n)
+	}
+	if cache.ttl["boutique-fixture.fr"] != cacheTTL {
+		t.Errorf("ttl = %v", cache.ttl["boutique-fixture.fr"])
+	}
+	// The cache key is the registrable domain only: no path, no query.
+	for k := range cache.data {
+		if strings.ContainsAny(k, "/?") {
+			t.Errorf("cache key %q holds more than a domain", k)
+		}
+	}
+	// Unreachable sites are cached briefly so they are retried.
+	if _, err := c.Check(context.Background(), "https://nothing-here.com/"); err != nil {
+		t.Fatal(err)
+	}
+	if cache.ttl["nothing-here.com"] != cacheTTLUnknown {
+		t.Errorf("unknown ttl = %v", cache.ttl["nothing-here.com"])
+	}
 }

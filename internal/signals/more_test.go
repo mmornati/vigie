@@ -1,0 +1,180 @@
+package signals
+
+import (
+	"testing"
+
+	"github.com/mmornati/vigie/internal/legal"
+	"github.com/mmornati/vigie/internal/mailcheck"
+	"github.com/mmornati/vigie/internal/networks"
+	"github.com/mmornati/vigie/internal/products"
+	"github.com/mmornati/vigie/internal/rdap"
+	"github.com/mmornati/vigie/internal/registry"
+	"github.com/mmornati/vigie/internal/site"
+)
+
+func pages(texts map[site.Kind]string) *site.Snapshot {
+	s := &site.Snapshot{Domain: "shop.fr", Pages: map[site.Kind]*site.Page{}}
+	for k, text := range texts {
+		s.Pages[k] = &site.Page{Kind: k, Text: text}
+	}
+	return s
+}
+
+func expect(t *testing.T, name string, r Result, state State, code string, penalty int) {
+	t.Helper()
+	if r.State != state || r.Code != code || r.Penalty != penalty {
+		t.Errorf("%s: got %s/%s/%d, want %s/%s/%d", name, r.State, r.Code, r.Penalty, state, code, penalty)
+	}
+	if r.Penalty > r.Weight {
+		t.Errorf("%s: penalty %d above weight %d", name, r.Penalty, r.Weight)
+	}
+}
+
+func TestCompanyID(t *testing.T) {
+	yes, no := true, false
+	base := legal.Facts{CompanyName: "Atelier Dupont", SIREN: []string{"732829320"}}
+	co := func(c registry.Company) CompanyEvidence { return CompanyEvidence{French: &c} }
+	old := now.AddDate(-10, 0, 0)
+	cases := []struct {
+		name    string
+		ev      Evidence
+		state   State
+		code    string
+		penalty int
+	}{
+		{"bad checksum", Evidence{Legal: legal.Facts{InvalidFR: []string{"123456789"}}}, Hit, "siret_invalid_checksum", 25},
+		{"register silent", Evidence{Legal: base}, Unknown, "company_register_unavailable", 0},
+		{"not found", Evidence{Legal: base, Company: co(registry.Company{})}, Hit, "siren_not_found", 25},
+		{"ceased", Evidence{Legal: base, Company: co(registry.Company{Found: true, Names: []string{"ATELIER DUPONT"}})}, Hit, "company_ceased", 25},
+		{"borrowed number", Evidence{Legal: base, Company: co(registry.Company{Found: true, Active: true, Names: []string{"DANONE"}, Created: old})}, Hit, "company_name_mismatch", 20},
+		{"recent company", Evidence{Legal: base, Company: co(registry.Company{Found: true, Active: true, Names: []string{"ATELIER DUPONT"}, Created: now.AddDate(0, -2, 0)})}, Hit, "company_recent", 5},
+		{"verified", Evidence{Legal: base, Company: co(registry.Company{Found: true, Active: true, Names: []string{"ATELIER DUPONT"}, Created: old})}, Clear, "company_verified", 0},
+		{"vat invalid", Evidence{Legal: legal.Facts{VAT: []string{"NL1"}}, Company: CompanyEvidence{VATValid: &no}}, Hit, "vat_invalid", 20},
+		{"vat valid", Evidence{Legal: legal.Facts{VAT: []string{"NL1"}}, Company: CompanyEvidence{VATValid: &yes}}, Clear, "vat_verified", 0},
+		{"vies down", Evidence{Legal: legal.Facts{VAT: []string{"NL1"}}}, Unknown, "vat_service_unavailable", 0},
+		{"kvk only", Evidence{Legal: legal.Facts{KVK: []string{"12345678"}}}, Unknown, "identifier_not_verifiable", 0},
+		{"nothing", Evidence{}, Unknown, "no_identifier", 0},
+	}
+	for _, c := range cases {
+		c.ev.Now = now
+		expect(t, c.name, CompanyID(c.ev), c.state, c.code, c.penalty)
+	}
+}
+
+func TestRegistrantMismatch(t *testing.T) {
+	reg := func(country string, names ...string) *rdap.Info {
+		return &rdap.Info{Registrant: &rdap.Registrant{Country: country, Names: names}}
+	}
+	expect(t, "hidden", RegistrantMismatch(Evidence{RDAP: &rdap.Info{}}), Unknown, "registrant_not_published", 0)
+	expect(t, "country", RegistrantMismatch(Evidence{RDAP: reg("CN", "X"), Legal: legal.Facts{Country: "FR", CompanyName: "X"}}), Hit, "registrant_country_mismatch", 10)
+	expect(t, "name", RegistrantMismatch(Evidence{RDAP: reg("FR", "Agence Web"), Legal: legal.Facts{Country: "FR", CompanyName: "Atelier Dupont"}}), Hit, "registrant_name_mismatch", 5)
+	expect(t, "match", RegistrantMismatch(Evidence{RDAP: reg("FR", "ATELIER DUPONT SARL"), Legal: legal.Facts{Country: "FR", CompanyName: "Atelier Dupont"}}), Clear, "registrant_matches", 0)
+	expect(t, "nothing to compare", RegistrantMismatch(Evidence{RDAP: reg("FR"), Legal: legal.Facts{}}), Unknown, "registrant_not_comparable", 0)
+}
+
+func TestContactEmail(t *testing.T) {
+	s := pages(map[site.Kind]string{site.Home: "x"})
+	with := legal.Facts{Emails: []string{"info@shop.fr"}}
+	mail := func(o mailcheck.Outcome, probed bool) MailEvidence {
+		return MailEvidence{Checked: true, Outcome: o, Probed: probed}
+	}
+	expect(t, "unreachable", ContactEmail(Evidence{}), Unknown, "site_unreachable", 0)
+	expect(t, "none", ContactEmail(Evidence{Snapshot: s}), Hit, "no_contact_email", 10)
+	expect(t, "unchecked", ContactEmail(Evidence{Snapshot: s, Legal: with}), Unknown, "email_not_checked", 0)
+	expect(t, "dead domain", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.NoMailDomain, false)}), Hit, "email_domain_no_mail", 30)
+	expect(t, "rejected", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.Rejected, true)}), Hit, "mailbox_rejected", 30)
+	expect(t, "accepted", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.Deliverable, true)}), Clear, "mailbox_accepted", 0)
+	expect(t, "dns only", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.Deliverable, false)}), Clear, "email_domain_ok", 0)
+	expect(t, "catch-all", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.CatchAll, true)}), Clear, "email_domain_ok", 0)
+	expect(t, "greylisted", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.Inconclusive, true)}), Unknown, "email_check_inconclusive", 0)
+}
+
+func TestReturnsAndShipping(t *testing.T) {
+	hits := []string{
+		"L'adresse de retour vous sera communiquée par e-mail après votre demande.",
+		"Contactez-nous pour obtenir l'adresse de retour.",
+		"Les retours sont à vos frais et doivent être renvoyés vers notre entrepôt en Chine.",
+		"Nous pouvons vous proposer un remboursement partiel si vous gardez l'article.",
+		"The return address will be provided by email on request.",
+	}
+	for _, text := range hits {
+		expect(t, text, Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Returns: text})}), Hit, "returns_impractical", 15)
+	}
+	ok := "Vous disposez de 14 jours. Adresse de retour : 1 rue de l'Exemple, 69002 Lyon. Remboursement intégral."
+	expect(t, "normal", Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Returns: ok})}), Clear, "returns_policy_ok", 0)
+	expect(t, "no page", Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Unknown, "no_returns_policy_found", 0)
+	expect(t, "unreachable", Returns(Evidence{}), Unknown, "site_unreachable", 0)
+
+	ship := func(text string) Evidence {
+		return Evidence{Domain: "shop.fr", Snapshot: pages(map[site.Kind]string{site.Shipping: text})}
+	}
+	expect(t, "asia", ShippingOrigin(ship("Nos articles sont expédiés depuis nos entrepôts en Asie.")), Hit, "ships_from_asia", 10)
+	expect(t, "asia en", ShippingOrigin(ship("All orders ship from our warehouse in China.")), Hit, "ships_from_asia", 10)
+	expect(t, "customs", ShippingOrigin(ship("Des frais de douane peuvent s'appliquer à la livraison.")), Hit, "customs_duties_mentioned", 5)
+	expect(t, "normal", ShippingOrigin(ship("Expédié depuis Lyon par Colissimo sous 48 h.")), Clear, "shipping_ok", 0)
+	// "Chine" as a destination or a product origin must not trigger S9.
+	expect(t, "porcelain", ShippingOrigin(ship("Livraison en France. Nos tasses en porcelaine de Limoges.")), Clear, "shipping_ok", 0)
+	expect(t, "no page", ShippingOrigin(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Unknown, "no_shipping_policy_found", 0)
+}
+
+func TestClosingStoryAndLegalEntity(t *testing.T) {
+	for _, text := range []string{"Après 25 ans, nous fermons nos portes. Tout doit disparaître !", "Liquidation totale avant fermeture", "STORE CLOSING — everything must go"} {
+		expect(t, text, ClosingStory(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: text})}), Hit, "closing_down_story", 15)
+	}
+	expect(t, "normal", ClosingStory(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "Fermeture annuelle du 1er au 15 août. Soldes d'été."})}), Clear, "no_closing_story", 0)
+
+	named := legal.Facts{CompanyName: "Atelier Dupont SARL", SIREN: []string{"732829320"}}
+	expect(t, "no notice", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Hit, "no_legal_notice", 25)
+	expect(t, "placeholder", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "x"}), Legal: legal.Facts{Placeholder: true}}), Hit, "legal_notice_placeholder", 25)
+	expect(t, "anonymous", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "Bienvenue."})}), Hit, "no_legal_entity", 25)
+	expect(t, "named", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "x"}), Legal: named}), Clear, "legal_entity_named", 0)
+	expect(t, "unreachable", NoLegalEntity(Evidence{}), Unknown, "site_unreachable", 0)
+}
+
+func TestKnownNetwork(t *testing.T) {
+	list, err := networks.Parse([]byte(`{"version":1,"networks":[{"id":"n","source":"s","registration_numbers":["12345678"],"email_domains":["hub.example"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := pages(map[site.Kind]string{site.Home: "x"})
+	expect(t, "number", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{KVK: []string{"12345678"}}}), Hit, "known_network", 25)
+	expect(t, "shared mailbox domain", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{Emails: []string{"a@hub.example"}}}), Hit, "known_network", 25)
+	expect(t, "no match", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{Emails: []string{"a@shop.fr"}}}), Clear, "no_known_network", 0)
+	expect(t, "no list", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s}), Unknown, "no_network_list", 0)
+
+	multi := pages(map[site.Kind]string{site.Home: "x"})
+	multi.Hreflangs = []string{"fr", "fr-BE", "da", "pl", "x-default"}
+	young := &rdap.Info{Registered: now.AddDate(0, -4, 0)}
+	expect(t, "young multi-country", KnownNetwork(Evidence{Now: now, Domain: "shop.fr", Snapshot: multi, RDAP: young}), Hit, "young_multi_country_shop", 5)
+	oldShop := &rdap.Info{Registered: now.AddDate(-8, 0, 0)}
+	expect(t, "old multi-country", KnownNetwork(Evidence{Now: now, Domain: "shop.fr", Snapshot: multi, RDAP: oldShop}), Unknown, "no_network_list", 0)
+}
+
+func TestCatalogueFreshness(t *testing.T) {
+	story := pages(map[site.Kind]string{site.Home: "Maison familiale depuis 1987."})
+	plain := pages(map[site.Kind]string{site.Home: "Bienvenue."})
+	fresh := &products.Stats{Sampled: 40, Oldest: now.AddDate(0, 0, -30)}
+	expect(t, "new catalogue, old story", CatalogueFreshness(Evidence{Now: now, Snapshot: story, Products: fresh}), Hit, "new_catalogue_old_story", 10)
+	expect(t, "new shop, no story", CatalogueFreshness(Evidence{Now: now, Snapshot: plain, Products: fresh}), Clear, "catalogue_age_ok", 0)
+	expect(t, "old catalogue", CatalogueFreshness(Evidence{Now: now, Snapshot: story, Products: &products.Stats{Sampled: 40, Oldest: now.AddDate(-3, 0, 0)}}), Clear, "catalogue_age_ok", 0)
+	expect(t, "full page", CatalogueFreshness(Evidence{Now: now, Snapshot: story, Products: &products.Stats{Sampled: 100, Oldest: now.AddDate(0, 0, -30)}}), Unknown, "catalogue_larger_than_sample", 0)
+	expect(t, "no feed", CatalogueFreshness(Evidence{Now: now, Snapshot: story}), Unknown, "no_product_dates", 0)
+}
+
+func TestAllReturnsEverySignalOnce(t *testing.T) {
+	seen := map[string]bool{}
+	total := 0
+	for _, r := range All(Evidence{Now: now}) {
+		if seen[r.ID] {
+			t.Errorf("duplicate %s", r.ID)
+		}
+		seen[r.ID] = true
+		total += r.Weight
+		if r.State != Unknown {
+			t.Errorf("%s: with no evidence every signal must be unknown, got %s", r.ID, r.State)
+		}
+	}
+	if len(seen) != 13 || total != 240 {
+		t.Errorf("%d signals, total weight %d", len(seen), total)
+	}
+}

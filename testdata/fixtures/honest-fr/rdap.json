@@ -1,0 +1,22 @@
+{
+  "objectClassName": "domain",
+  "ldhName": "atelier-fixture.fr",
+  "status": ["active"],
+  "events": [
+    {"eventAction": "registration", "eventDate": "2011-03-14T09:00:00Z"},
+    {"eventAction": "expiration", "eventDate": "2027-03-14T09:00:00Z"}
+  ],
+  "entities": [
+    {"roles": ["registrar"], "vcardArray": ["vcard", [
+      ["version", {}, "text", "4.0"],
+      ["fn", {}, "text", "Example Registrar SAS"],
+      ["adr", {"cc": "FR"}, "text", ["", "", "2 rue du Serveur", "Roubaix", "", "59100", ""]]
+    ]]},
+    {"roles": ["registrant"], "vcardArray": ["vcard", [
+      ["version", {}, "text", "4.0"],
+      ["fn", {}, "text", "Atelier Fixture SARL"],
+      ["org", {}, "text", "Atelier Fixture SARL"],
+      ["adr", {"cc": "FR"}, "text", ["", "", "1 rue de l'Exemple", "Lyon", "", "69002", ""]]
+    ]]}
+  ]
+}

@@ -311,3 +311,48 @@ func TestDialGuarded(t *testing.T) {
 		}
 	}
 }
+
+// TestConcurrentFetchesCannotOverdrawByteBudget runs many fetches of one
+// session at once. The total kept must never exceed the budget, and nothing
+// may panic when the budget runs out mid-flight.
+func TestConcurrentFetchesCannotOverdrawByteBudget(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte(strings.Repeat("c", 1000)))
+	}))
+	defer srv.Close()
+	res := &fakeResolver{answers: map[string][][]string{"shop.example.com": {{"127.0.0.1"}}}}
+	f := newLocalFetcher(t, srv, res)
+	const budget = 2500
+	s := f.NewSession(100, budget)
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	total := 0
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp, err := s.Get(context.Background(), shopURL(srv, "/"))
+			if err != nil && !errors.Is(err, ErrBudget) {
+				t.Errorf("unexpected error: %v", err)
+				return
+			}
+			if resp != nil {
+				mu.Lock()
+				total += len(resp.Body)
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if total > budget {
+		t.Fatalf("kept %d bytes with a budget of %d", total, budget)
+	}
+	s.mu.Lock()
+	left := s.bytesLeft
+	s.mu.Unlock()
+	if left < 0 {
+		t.Fatalf("byte budget went negative: %d", left)
+	}
+}

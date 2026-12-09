@@ -302,9 +302,17 @@ func (s *Session) read(resp *http.Response, final *url.URL, accept []string) (*R
 	if !contains(accept, mt) {
 		return out, fmt.Errorf("%w: %q", ErrContentType, mt)
 	}
+	// Reserve the bytes before reading, under the lock: concurrent fetches of
+	// one session must never be able to overdraw the budget together.
 	s.mu.Lock()
 	limit := min(s.f.maxBody, s.bytesLeft)
+	if limit <= 0 {
+		s.mu.Unlock()
+		return out, ErrBudget
+	}
+	s.bytesLeft -= limit
 	s.mu.Unlock()
+
 	// The transport transparently decompresses gzip, so the cap applies to
 	// decompressed bytes and a compression bomb stops at the limit.
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
@@ -312,8 +320,9 @@ func (s *Session) read(resp *http.Response, final *url.URL, accept []string) (*R
 		body = body[:limit]
 		out.Truncated = true
 	}
+	// Refund what was reserved but not used.
 	s.mu.Lock()
-	s.bytesLeft -= int64(len(body))
+	s.bytesLeft += limit - int64(len(body))
 	s.mu.Unlock()
 	out.Body = body
 	if err != nil && len(body) == 0 {

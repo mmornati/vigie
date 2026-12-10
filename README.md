@@ -1,46 +1,109 @@
-# Vigie 🔭
+<p align="center">
+  <img src="docs/assets/logo.svg" width="84" height="84" alt="Vigie logo">
+</p>
 
-> Check an online shop before you pay — a quick, explainable trust verdict for e-commerce sites.
+<h1 align="center">Vigie</h1>
 
-**[Website](https://mmornati.github.io/vigie/)** · **[Docs](https://mmornati.github.io/vigie/docs/)** · **[Video](https://mmornati.github.io/vigie/video/vigie/)** · **[How a check works](https://mmornati.github.io/vigie/flow/)**
+<p align="center">
+  <strong>Check an online shop before you pay.</strong>
+</p>
 
-![The browser extension on an invented shop](docs/assets/popup.png)
+<p align="center">
+  <a href="https://github.com/mmornati/vigie/actions/workflows/ci.yml"><img src="https://github.com/mmornati/vigie/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/mmornati/vigie/releases/latest"><img src="https://img.shields.io/github/v/release/mmornati/vigie?color=f5b942&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/github/go-mod/go-version/mmornati/vigie?color=0a1220" alt="Go version">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0a1220" alt="MIT licence"></a>
+</p>
 
-**Vigie** (French for *lookout*) analyses an online shop in a few seconds and tells you
-why it looks trustworthy or risky: domain age, legal notice vs. registered company,
-fake permanent discounts, unreachable contact e-mail, shipping origin, known scam-network patterns…
+<p align="center">
+  <a href="https://mmornati.github.io/vigie/"><b>Website</b></a> ·
+  <a href="https://mmornati.github.io/vigie/docs/"><b>Docs</b></a> ·
+  <a href="https://mmornati.github.io/vigie/video/vigie/"><b>70-second video</b></a> ·
+  <a href="https://mmornati.github.io/vigie/flow/"><b>How a check works</b></a>
+</p>
 
-Unlike reputation-based tools, Vigie does **not** need prior reviews or blacklists:
-it inspects technical and consistency signals, so it can flag a scam shop created last week.
+<p align="center">
+  <a href="https://mmornati.github.io/vigie/"><img src="docs/assets/readme-hero.png" width="860" alt="Vigie on an invented shop: the browser extension and the phone page both show High risk, the score and the reasons."></a>
+</p>
 
-## Components
+**Vigie** (French for *lookout*) reads an online shop's public pages, asks the domain registry and the
+company registers, and tells you why the shop looks trustworthy or risky.
 
-| Folder | What |
-|---|---|
-| `cmd/`, `internal/` | Go service running the checks and computing the score (single static binary) |
-| `extension/` | WebExtension (Chrome / Edge / Firefox, Safari via Xcode converter) showing a badge |
-| `shortcuts/` | iOS Shortcut + Android "share to" setup calling the API |
-| `docs/` | Plan, architecture, signal catalogue |
-| `site/` | Landing page, narrated canvas video and workflow diagram, published with the docs on GitHub Pages |
+It needs **no reviews and no blacklist**. It checks whether the shop's own story holds together, so it can
+flag a shop that was created last week, before anyone has had time to complain about it.
 
-An optional LLM layer (off by default) can extract facts from legal pages and write a short
-summary. It supports the Anthropic API, any OpenAI-compatible API (including local models)
-and decision models such as Typesafe's Jev for the yes/no questions, reached directly or
-through a gateway such as OpenRouter.
-The verdict itself is always computed by deterministic code.
+## What you get
 
-## Status
+| You are on | You use | |
+|---|---|---|
+| A computer | The browser extension: Chrome, Edge, Brave, Firefox, and Safari on a Mac | [Guide](extension/README.md) |
+| An iPhone or iPad | A ready-made Shortcut: one tap to add, then **Share → Vigie** | [Install](docs/MOBILE.md) |
+| An Android phone | The HTTP Shortcuts app, from the share menu | [Recipe](docs/MOBILE.md) |
+| A terminal or a script | `vigie check`, or `POST /v1/check` | [API](docs/API.md) |
 
-Work in progress, built milestone by milestone ([plan](docs/PLAN.md)). The analysis engine, the
-authenticated API, the browser extension, the phone recipes and the optional model layer (off by default) are in place.
+All of them talk to **your own server**. There is no public instance: each person in the family gets a
+personal token, and nobody else can use your server.
 
-- [API](docs/API.md) — the endpoint, errors, limits, tokens
-- [Deployment](docs/DEPLOY.md) — checklist, Compose, Coolify
-- [Browser extension](extension/README.md) — Chrome, Edge, Brave, Firefox
-- [Phones](docs/MOBILE.md) — iOS Shortcuts, Android HTTP Shortcuts
-- [Security policy](SECURITY.md)
+## What it looks at
 
-## Try it
+Thirteen signals. Each one ends as a hit, a clear or an unknown.
+
+| | Signal | The question it answers |
+|---|---|---|
+| S1 | Domain age | When was the domain registered, according to the registry itself? |
+| S2 | Fake locality | Does the shop present itself as local while the company is abroad? |
+| S3 | Company number | Does the registration number exist in the official register? |
+| S4 | Domain holder | Is the domain held by the company named on the site? |
+| S5 | Permanent discounts | What share of products is discounted, and by how much? |
+| S6 | Phone number | Is there a number to call at all? |
+| S7 | Contact e-mail | Can the contact address actually receive mail? |
+| S8 | Return conditions | Address on request, partial refunds, returns at your cost? |
+| S9 | Shipping origin | Where do parcels really leave from? |
+| S10 | Closing story | "We are closing, everything must go", on a brand-new shop? |
+| S11 | Known networks | Traits shared by shop networks, plus your own list of known ones. |
+| S13 | Legal entity | Is the seller identified in the legal notice? |
+| S14 | Catalogue age | A whole catalogue created recently, on a shop that claims years of history? |
+
+Plain code turns the signals into a score out of 100 and a verdict: **High risk**, **Caution**,
+**No worrying signal**, **Established site** or **Could not analyse**. An unknown is never a silent pass:
+it lowers the coverage, and a shop Vigie could not check enough is never shown green.
+
+<p align="center">
+  <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in five steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, thirteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
+</p>
+
+## Principles
+
+- **Explainable.** Every verdict comes with its reasons, written by the server from fixed sentences.
+- **Deterministic.** The verdict is computed by code. The optional model layer may add a reason for
+  suspicion; it can never remove one.
+- **Private.** Only the site's address is sent, never the page you are on. The server stores token hashes
+  and a result cache, nothing about who asked.
+- **Guarded.** The fetcher refuses private addresses and your server's own, so a check cannot be turned
+  against your network.
+
+## Quick start
+
+**1. Run the server.** On the machine that will host it, with its own public addresses:
+
+```bash
+VIGIE_DENY_IPS="203.0.113.10,2001:db8::10" docker compose up -d --build
+```
+
+**2. Give each person a token.** It is shown once.
+
+```bash
+docker compose exec vigie /vigie token add "Alice"
+```
+
+**3. Install a client** and give it the server address and the token: the
+[browser extension](extension/README.md) or the [phone shortcut](docs/MOBILE.md).
+
+Before you expose the server to the internet, go through the [deployment checklist](docs/DEPLOY.md):
+HTTPS, reverse proxy, hardening.
+
+<details>
+<summary><b>Try a check from the command line, without a server</b></summary>
 
 ```bash
 go build -o vigie ./cmd/vigie
@@ -50,8 +113,14 @@ go build -o vigie ./cmd/vigie
 ./vigie check -lang en https://shop.example/
 ```
 
-The report gives a verdict (`green`, `orange`, `red`, `unknown`, `established`), a score, the share of
-checks that could actually be run, and one line per signal. `-json` prints the raw report.
+The report gives the verdict, the score, the share of checks that could be run, and one line per signal.
+`-json` prints the raw report. Prebuilt binaries are attached to each
+[release](https://github.com/mmornati/vigie/releases).
+
+</details>
+
+<details>
+<summary><b>Configuration</b></summary>
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -63,11 +132,49 @@ checks that could actually be run, and one line per signal. `-json` prints the r
 | `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 
-## Disclaimer
+The model layer has its own variables: see [Deployment](docs/DEPLOY.md).
 
-Vigie gives an indication, not a guarantee. A good score does not prove a shop is honest,
-and a bad score does not prove it is a scam.
+</details>
+
+<details>
+<summary><b>The optional model layer</b></summary>
+
+Off by default. When enabled, a model extracts facts from legal pages, answers narrow yes/no questions and
+can write a short summary. It supports the Anthropic API, any OpenAI-compatible API (including local
+models) and decision models such as Typesafe's Jev, reached directly or through a gateway such as
+OpenRouter. `vigie eval` measures a model on the repository's fixtures before you trust it.
+
+</details>
+
+## What it is not
+
+- **Not a review site.** It knows nothing about delivery times or product quality.
+- **Not a guarantee.** A good score does not prove a shop is honest, and a bad score does not prove it is a
+  scam. Vigie shows what it found so that you decide.
+- **Not a public service.** It is built to be run by one person for the people they care about.
+
+## Documentation
+
+- [Use it](docs/USAGE.md): the extension, the phone, the command line
+- [Deployment](docs/DEPLOY.md): the checklist, Compose, Coolify
+- [API](docs/API.md): the endpoint, errors, limits, tokens
+- [Design and plan](docs/PLAN.md): every signal, its weight and why; the threat model
+
+## Repository
+
+| Folder | What |
+|---|---|
+| `cmd/`, `internal/` | The Go service and command line: checks, scoring, API (one static binary) |
+| `extension/` | The browser extension |
+| `shortcuts/` | Generator of the iOS shortcut |
+| `docs/` | Documentation, published with the site |
+| `site/` | Landing page, narrated video and workflow diagram |
+
+## Contributing
+
+Bug reports, false positives and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+For a vulnerability, follow the [security policy](SECURITY.md) instead of opening an issue.
 
 ## License
 
-MIT
+[MIT](LICENSE)

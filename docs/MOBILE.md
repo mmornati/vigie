@@ -21,8 +21,9 @@ Open this page **on the iPhone**, in Safari, and tap one link:
 3. In Safari, on any shop: **Share → Vigie**. The first time, iOS asks whether Vigie may contact your server:
    choose **Always Allow**.
 
-The answer opens as a full page you can scroll: the verdict and the site in a coloured band (red, orange,
-green), the score, then one line per warning sign. Tap **Done** (*OK*) to close it.
+The answer opens as a full page you can scroll: the verdict and the site, the score on a three-zone gauge
+(risk below 40, reassuring from 70), the share of checks that could be run, then the warning signs, one per
+line. Tap **Done** (*OK*) to close it.
 If instead a small alert says "the check did not happen", it is followed by the server's error code (`unauthorized`,
 `rate_limited`, `url_refused`…): this means no verdict, not that the shop is fine.
 
@@ -98,7 +99,7 @@ Use it from the browser: **Share → HTTP Shortcuts → Vigie**.
 
 - Always use `https://`. The token is a password.
 - One token per person and per device makes a lost phone a one-line fix.
-- The iPhone shortcut was imported and run on a Mac (Shortcuts app) against a local server, and a first
-  version was run on an iPhone. The page that shows the answer was checked as a web page at phone size, in
-  light and dark mode, but its display from the shortcut itself has not been confirmed on a device yet.
+- The iPhone shortcut was run on an iPhone (check, answer page) and on a Mac against a local server. The
+  current design of the answer page was checked in a Safari-engine browser at phone size, in light and dark
+  mode; it has not been looked at on a device yet.
   The Android recipe was written from the app's documentation and has not been run on a device.

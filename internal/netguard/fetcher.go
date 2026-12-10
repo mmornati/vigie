@@ -214,12 +214,18 @@ type Session struct {
 	mu        sync.Mutex
 	requests  int
 	bytesLeft int64
-	domain    string
+	// reserved is what running reads hold out of bytesLeft; freed is
+	// signalled when one of them gives back what it did not use.
+	reserved int64
+	freed    *sync.Cond
+	domain   string
 }
 
 // NewSession starts a budgeted series of fetches.
 func (f *Fetcher) NewSession(maxRequests int, maxBytes int64) *Session {
-	return &Session{f: f, requests: maxRequests, bytesLeft: maxBytes}
+	s := &Session{f: f, requests: maxRequests, bytesLeft: maxBytes}
+	s.freed = sync.NewCond(&s.mu)
+	return s
 }
 
 // Restrict locks all further fetches, including redirect hops, to URLs whose
@@ -289,7 +295,8 @@ func (s *Session) take(domain string) error {
 	if s.domain != "" && domain != s.domain {
 		return ErrOffDomain
 	}
-	if s.requests <= 0 || s.bytesLeft <= 0 {
+	// Bytes held by a running read are not spent yet: read waits for them.
+	if s.requests <= 0 || (s.bytesLeft <= 0 && s.reserved == 0) {
 		return ErrBudget
 	}
 	s.requests--
@@ -303,14 +310,21 @@ func (s *Session) read(resp *http.Response, final *url.URL, accept []string) (*R
 		return out, fmt.Errorf("%w: %q", ErrContentType, mt)
 	}
 	// Reserve the bytes before reading, under the lock: concurrent fetches of
-	// one session must never be able to overdraw the budget together.
+	// one session must never be able to overdraw the budget together. A read
+	// reserves a whole body and gives back what it did not use, so parallel
+	// reads of small pages could hold the entire budget for a moment: wait
+	// for their refund instead of failing or reading a truncated page.
 	s.mu.Lock()
+	for s.bytesLeft < s.f.maxBody && s.reserved > 0 {
+		s.freed.Wait()
+	}
 	limit := min(s.f.maxBody, s.bytesLeft)
 	if limit <= 0 {
 		s.mu.Unlock()
 		return out, ErrBudget
 	}
 	s.bytesLeft -= limit
+	s.reserved += limit
 	s.mu.Unlock()
 
 	// The transport transparently decompresses gzip, so the cap applies to
@@ -323,6 +337,8 @@ func (s *Session) read(resp *http.Response, final *url.URL, accept []string) (*R
 	// Refund what was reserved but not used.
 	s.mu.Lock()
 	s.bytesLeft += limit - int64(len(body))
+	s.reserved -= limit
+	s.freed.Broadcast()
 	s.mu.Unlock()
 	out.Body = body
 	if err != nil && len(body) == 0 {

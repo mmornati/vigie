@@ -123,3 +123,33 @@ func FuzzExtract(f *testing.F) {
 		}
 	})
 }
+
+func TestOtherLanguages(t *testing.T) {
+	de := Extract("Anbieterkennzeichnung\nThomann GmbH\nHans-Thomann-Straße 1\n96138 Burgebrach\nDeutschland\nUmsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: DE 257375233\nHandelsregister-Nummer: HRB 5862\nWEEE-Reg.-Nr.: DE 18280160")
+	if de.EntityHint != "Thomann GmbH" || len(de.VAT) != 1 || de.VAT[0] != "DE257375233" || len(de.OtherIDs) != 1 || de.Country != "DE" || !de.HasEntity() {
+		t.Errorf("German notice: %+v", de)
+	}
+	it := Extract("Calzature Rossi S.r.l. - Sede legale: Via Roma 1, 20121 Milano, Italia - P.IVA 01234567890")
+	if it.EntityHint != "Calzature Rossi S.r.l." || len(it.VAT) != 1 || it.VAT[0] != "IT01234567890" || it.Country != "IT" {
+		t.Errorf("Italian notice: %+v", it)
+	}
+	lu := Extract("Vous contractez avec Amazon EU S.à r.l., 38 avenue John F. Kennedy, L-1855 Luxembourg.")
+	if lu.EntityHint != "Amazon EU S.à r.l." {
+		t.Errorf("Luxembourg entity: %+v", lu)
+	}
+	// A legal form needs a name in front of it, and ordinary prose has none.
+	for _, text := range []string{"Livraison gratuite dès 50 € d'achat. Retours sous 30 jours.", "nos produits sont garantis, satisfait ou remboursé", "Bienvenue."} {
+		if f := Extract(text); f.HasEntity() {
+			t.Errorf("%q: unexpected entity %+v", text, f)
+		}
+	}
+	// The name found by its legal form is never used as the company name.
+	if de.CompanyName != "" {
+		t.Errorf("EntityHint leaked into CompanyName: %q", de.CompanyName)
+	}
+	var f Facts
+	f.AddContacts("Service client : 01 23 45 67 89 — bonjour@atelier.example.fr")
+	if len(f.Phones) != 1 || len(f.Emails) != 1 || f.HasEntity() {
+		t.Errorf("AddContacts: %+v", f)
+	}
+}

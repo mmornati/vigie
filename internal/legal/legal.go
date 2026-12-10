@@ -23,9 +23,17 @@ type Facts struct {
 	// VAT are EU VAT numbers, upper-case without spaces.
 	VAT []string
 	// KVK are Dutch chamber-of-commerce numbers.
-	KVK    []string
-	Emails []string
-	Phones []string
+	KVK []string
+	// OtherIDs are registration numbers of registers Vigie does not query
+	// (German Handelsregister, UK company number, Spanish CIF). They show
+	// that a company is named; they are not verified.
+	OtherIDs []string
+	// EntityHint is a company recognised only by its legal form ("Thomann
+	// GmbH"). It is enough to say that a seller is named, and too loose to
+	// be compared with a register or a domain holder.
+	EntityHint string
+	Emails     []string
+	Phones     []string
 	// Placeholder is true when the text contains unfilled template markers.
 	Placeholder bool
 }
@@ -36,13 +44,21 @@ func (f Facts) HasIdentifier() bool {
 }
 
 // HasEntity reports whether a legal entity is identifiable at all.
-func (f Facts) HasEntity() bool { return f.CompanyName != "" || f.HasIdentifier() }
+func (f Facts) HasEntity() bool {
+	return f.CompanyName != "" || f.EntityHint != "" || f.HasIdentifier() || len(f.OtherIDs) > 0
+}
 
 var (
-	reFRID  = regexp.MustCompile(`(?i)\b(?:siret|siren|r\.?c\.?s\.?|registre du commerce)\b[^0-9\n]{0,60}((?:\d[ .\x{00a0}\x{202f}]?){8,13}\d)`)
-	reVAT   = regexp.MustCompile(`\b(FR[0-9A-Z]{2} ?\d{9}|NL\d{9}B\d{2}|DE\d{9}|BE[01]\d{9}|LU\d{8}|IT\d{11}|ES[A-Z0-9]\d{7}[A-Z0-9]|IE\d{7}[A-Z]{1,2}|PL\d{10}|DK\d{8}|PT\d{9}|AT ?U\d{8}|EE\d{9}|LT\d{9,12}|BG\d{9,10}|CY\d{8}[A-Z])\b`)
-	reKVK   = regexp.MustCompile(`(?i)\b(?:kvk|k\.v\.k\.|kamer van koophandel|chamber of commerce|chambre de commerce)\b[^0-9\n]{0,80}(\d{8})\b`)
-	reEmail = regexp.MustCompile(`\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}\b`)
+	reFRID = regexp.MustCompile(`(?i)\b(?:siret|siren|r\.?c\.?s\.?|registre du commerce)\b[^0-9\n]{0,60}((?:\d[ .\x{00a0}\x{202f}]?){8,13}\d)`)
+	reVAT  = regexp.MustCompile(`\b(FR[0-9A-Z]{2} ?\d{9}|NL\d{9}B\d{2}|DE ?\d{9}|BE ?[01]\d{9}|LU ?\d{8}|IT ?\d{11}|ES[A-Z0-9]\d{7}[A-Z0-9]|IE\d{7}[A-Z]{1,2}|PL\d{10}|DK\d{8}|PT\d{9}|AT ?U\d{8}|EE\d{9}|LT\d{9,12}|BG\d{9,10}|CY\d{8}[A-Z])\b`)
+	reKVK  = regexp.MustCompile(`(?i)\b(?:kvk|k\.v\.k\.|kamer van koophandel|chamber of commerce|chambre de commerce)\b[^0-9\n]{0,80}(\d{8})\b`)
+	// Italian notices give the VAT number without its country prefix.
+	rePIVA = regexp.MustCompile(`(?i)\b(?:p\.? ?iva|partita iva)\b[^0-9\n]{0,40}(\d{11})\b`)
+	// Registers that are not queried: the number only shows a company is named.
+	reOtherID = regexp.MustCompile(`\bHR[AB] ?\d{2,6}\b|(?i:\b(?:company|registered|registration) (?:number|no\.?)[^0-9\n]{0,30}\d{6,8}\b)|\b(?:CIF|NIF)[^A-Z0-9\n]{0,20}[A-Z]\d{7}[A-Z0-9]\b`)
+	// reLegalForm finds a capitalised name followed by a company form.
+	reLegalForm = regexp.MustCompile(`(?:^|[\s(«"“:])((?:[A-ZÀ-Þ0-9][\p{L}\p{N}&'’.\-]*[ \t]+){1,5})(S\.?A\.?S\.?U?|S\.?A\.?R\.?L\.?|E\.?U\.?R\.?L\.?|S\.à ?r\.l\.|S\.r\.l\.s?|Srls?|SRL|S\.p\.A\.|SpA|GmbH|B\.V\.|BV|N\.V\.|Ltd\.?|Limited|LLC|Inc\.?|S\.L\.U?\.?|OÜ)(?:[\s,.;)»"”]|$)`)
+	reEmail     = regexp.MustCompile(`\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}\b`)
 	// International numbers need + or 00; French national numbers are strict.
 	rePhone = regexp.MustCompile(`(?:\+|\b00)[1-9]\d{0,2}[ .\x{00a0}-]?(?:\(0\)[ .-]?)?\d(?:[ .\x{00a0}-]?\d){6,11}\b|\b0[1-9](?:[ .\x{00a0}-]?\d{2}){4}\b`)
 
@@ -50,11 +66,11 @@ var (
 
 	// reCompany captures the name that follows a labelling phrase, up to the
 	// end of the line or the first separator.
-	reCompany = regexp.MustCompile(`(?i)(?:édité et exploité par|edité et exploité par|est édité par|édité par|exploité par|exploités? par|raison sociale|dénomination sociale|nom de la société|nom de l'entreprise|company name|legal name|operated by|bedrijfsnaam|handelsnaam)\s*:?\s*(?:la société |the company )?([^\n,;:(]{2,80})`)
+	reCompany = regexp.MustCompile(`(?i)(?:édité et exploité par|edité et exploité par|est édité par|édité par|exploité par|exploités? par|raison sociale|dénomination sociale|nom de la société|nom de l'entreprise|company name|legal name|operated by|bedrijfsnaam|handelsnaam|ragione sociale|denominazione sociale|razón social|firmenname)\s*:?\s*(?:la société |the company )?([^\n,;:(]{2,80})`)
 
 	// reSeat finds a country named shortly after a word that introduces the
 	// registered office, which avoids picking up shipping-country lists.
-	reSeat = regexp.MustCompile(`(?i)(?:si[èe]ge(?: social)?|adresse de l'entreprise|adresse du si[èe]ge|registered (?:office|address)|company address|immatricul[ée]e? (?:aux|en|au|à)|soci[ée]t[ée] de droit|[ée]tablie? (?:aux|en|au|à)|vestigingsadres|gevestigd)[^\n]{0,160}`)
+	reSeat = regexp.MustCompile(`(?i)(?:si[èe]ge(?: social)?|adresse de l'entreprise|adresse du si[èe]ge|registered (?:office|address)|company address|immatricul[ée]e? (?:aux|en|au|à)|soci[ée]t[ée] de droit|[ée]tablie? (?:aux|en|au|à)|vestigingsadres|gevestigd|sede legale|con sede (?:in|a)|sitz der gesellschaft|domicilio social)[^\n]{0,160}`)
 )
 
 // countries maps a matching pattern to an ISO code. Order matters only for
@@ -113,6 +129,15 @@ func Extract(text string) Facts {
 	for _, m := range reKVK.FindAllStringSubmatch(text, 20) {
 		f.KVK = appendUnique(f.KVK, m[1])
 	}
+	for _, m := range rePIVA.FindAllStringSubmatch(text, 20) {
+		f.VAT = appendUnique(f.VAT, "IT"+m[1])
+	}
+	for _, m := range reOtherID.FindAllString(text, 20) {
+		f.OtherIDs = appendUnique(f.OtherIDs, strings.Join(strings.Fields(m), " "))
+	}
+	if m := reLegalForm.FindStringSubmatch(text); m != nil {
+		f.EntityHint = strings.TrimSpace(m[1]) + " " + m[2]
+	}
 	for _, m := range reEmail.FindAllString(text, 50) {
 		m = strings.ToLower(m)
 		if !ignoredEmail(m) {
@@ -126,6 +151,23 @@ func Extract(text string) Facts {
 	f.CompanyName = companyName(text)
 	f.Country = seatCountry(text, f)
 	return f
+}
+
+// AddContacts adds the e-mail addresses and phone numbers found in text,
+// and nothing else: a home page footer gives contact details, but is no
+// place to look for the legal entity.
+func (f *Facts) AddContacts(text string) {
+	if len(text) > maxInput {
+		text = text[:maxInput]
+	}
+	for _, m := range reEmail.FindAllString(text, 50) {
+		if m = strings.ToLower(m); !ignoredEmail(m) {
+			f.Emails = appendUnique(f.Emails, m)
+		}
+	}
+	for _, m := range rePhone.FindAllString(text, 20) {
+		f.Phones = appendUnique(f.Phones, digitsPlus(m))
+	}
 }
 
 func companyName(text string) string {

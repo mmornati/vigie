@@ -78,18 +78,34 @@ func (s *Snapshot) AllText(kinds ...Kind) string {
 type Getter func(ctx context.Context, rawURL string, accept ...string) (*netguard.Response, error)
 
 // kindRules classify a link by its path or its anchor text. Order matters:
-// the first matching kind wins for a link.
+// the first matching kind wins for a link. A strong match names the page
+// itself ("mentions légales", "CGV"); a weak one is a word that also appears
+// in unrelated links ("conditions des offres en cours").
 var kindRules = []struct {
-	kind Kind
-	re   *regexp.Regexp
+	kind         Kind
+	strong, weak *regexp.Regexp
 }{
-	{Legal, regexp.MustCompile(`(?i)mentions|legal-?notice|imprint|impressum|legal$|informations? l[ée]gales|colofon`)},
-	{Returns, regexp.MustCompile(`(?i)retour|refund|return|rembours|r[ée]tractation`)},
-	{Shipping, regexp.MustCompile(`(?i)livraison|exp[ée]dition|shipping|delivery|verzend`)},
-	{Terms, regexp.MustCompile(`(?i)conditions|cgv|terms|algemene`)},
-	{Contact, regexp.MustCompile(`(?i)contact`)},
-	{About, regexp.MustCompile(`(?i)about|propos|notre-histoire|notre histoire|qui sommes|over-ons`)},
+	{Legal,
+		regexp.MustCompile(`(?i)mentions[- ]l[ée]gales|legal-?notice|imprint|impressum|informations?[- ]l[ée]gales|colofon|note[- ]legali|aviso[- ]legal|anbieterkennzeichnung`),
+		regexp.MustCompile(`(?i)mentions|legal$`)},
+	{Returns,
+		regexp.MustCompile(`(?i)politique[- ]de[- ]retour|retours?[- ]et[- ]|faire[- ]un[- ]retour|refund|returns?[- ]policy|rembours|r[ée]tractation|\bresi\b|\breso\b|recesso|r[üu]cksend|r[üu]ckgabe|widerruf|devoluci|retourneren`),
+		regexp.MustCompile(`(?i)retour|return`)},
+	{Shipping,
+		regexp.MustCompile(`(?i)politique[- ]d[- ']exp[ée]dition|livraison|exp[ée]dition|shipping|delivery|verzend|spedizion|consegna|versand|lieferung|\benv[ií]os?\b`),
+		nil},
+	{Terms,
+		regexp.MustCompile(`(?i)\bcgv\b|conditions[- ]g[ée]n[ée]rales|terms|algemene|\bagb\b|condizioni[- ]generali|termini|condiciones[- ]generales`),
+		regexp.MustCompile(`(?i)\bconditions\b|\bcondizioni\b`)},
+	{Contact, regexp.MustCompile(`(?i)contact|contatt|kontakt`), nil},
+	{About,
+		regexp.MustCompile(`(?i)about|propos|notre-histoire|notre histoire|qui sommes|over-ons|chi[- ]siamo|[üu]ber[- ]uns|quienes[- ]somos`),
+		nil},
 }
+
+// maxAnchorText is the longest anchor text read as the name of a page: a
+// longer one is a sentence (a promotion banner), not a menu entry.
+const maxAnchorText = 60
 
 // shopifyDefaults are the standard policy URLs of a Shopify shop, tried when
 // the home page links to no page of that kind.
@@ -159,9 +175,11 @@ func Collect(ctx context.Context, get Getter, domain string, home *netguard.Resp
 	return snap
 }
 
-// discover picks at most one same-domain URL per page kind.
+// discover picks at most one same-domain URL per page kind: the first
+// strong match, or failing that the first weak one.
 func discover(base *url.URL, domain string, links []Link) map[Kind]string {
 	out := map[Kind]string{}
+	strength := map[Kind]int{}
 	for _, l := range links {
 		if strings.HasPrefix(l.Href, "#") || strings.HasPrefix(l.Href, "mailto:") || strings.HasPrefix(l.Href, "tel:") || strings.HasPrefix(l.Href, "javascript:") {
 			continue
@@ -179,13 +197,25 @@ func discover(base *url.URL, domain string, links []Link) map[Kind]string {
 		if path == "/" || strings.Contains(path, "/products/") || strings.Contains(path, "/collections/") || strings.Contains(path, "/cart") {
 			continue
 		}
+		text := l.Text
+		if len([]rune(text)) > maxAnchorText {
+			text = ""
+		}
 		for _, rule := range kindRules {
-			if rule.re.MatchString(path) || rule.re.MatchString(l.Text) {
-				if _, taken := out[rule.kind]; !taken {
-					out[rule.kind] = target.URL.String()
-				}
-				break
+			got := 0
+			switch {
+			case rule.strong.MatchString(path) || rule.strong.MatchString(text):
+				got = 2
+			case rule.weak != nil && (rule.weak.MatchString(path) || rule.weak.MatchString(text)):
+				got = 1
 			}
+			if got == 0 {
+				continue
+			}
+			if got > strength[rule.kind] {
+				out[rule.kind], strength[rule.kind] = target.URL.String(), got
+			}
+			break
 		}
 	}
 	return out

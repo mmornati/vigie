@@ -79,7 +79,11 @@ func TestContactEmail(t *testing.T) {
 		return MailEvidence{Checked: true, Outcome: o, Probed: probed}
 	}
 	expect(t, "unreachable", ContactEmail(Evidence{}), Unknown, "site_unreachable", 0)
-	expect(t, "none", ContactEmail(Evidence{Snapshot: s}), Hit, "no_contact_email", 10)
+	expect(t, "none", ContactEmail(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x", site.Contact: "Écrivez-nous."})}), Hit, "no_contact_email", 10)
+	// Only the home page was read: the absence of an address is not a finding.
+	expect(t, "nothing read", ContactEmail(Evidence{Snapshot: s}), Unknown, "contact_pages_not_found", 0)
+	expect(t, "no phone", NoPhone(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x", site.Legal: "Bienvenue."})}), Hit, "no_phone", 5)
+	expect(t, "no phone, nothing read", NoPhone(Evidence{Snapshot: s}), Unknown, "contact_pages_not_found", 0)
 	expect(t, "unchecked", ContactEmail(Evidence{Snapshot: s, Legal: with}), Unknown, "email_not_checked", 0)
 	expect(t, "dead domain", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.NoMailDomain, false)}), Hit, "email_domain_no_mail", 30)
 	expect(t, "rejected", ContactEmail(Evidence{Snapshot: s, Legal: with, Mail: mail(mailcheck.Rejected, true)}), Hit, "mailbox_rejected", 30)
@@ -102,6 +106,13 @@ func TestReturnsAndShipping(t *testing.T) {
 	}
 	ok := "Vous disposez de 14 jours. Adresse de retour : 1 rue de l'Exemple, 69002 Lyon. Remboursement intégral."
 	expect(t, "normal", Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Returns: ok})}), Clear, "returns_policy_ok", 0)
+	// "Partial refund" in honest terms: loyalty points, items returned damaged.
+	for _, text := range []string{
+		"En cas de retour ou de remboursement partiel d'une commande, seuls les points correspondant au montant conservé seront maintenus.",
+		"Les produits retournés portés ou abîmés pourront faire l'objet d'un refus de remboursement ou d'un remboursement partiel, selon leur état.",
+	} {
+		expect(t, text, Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Terms: text})}), Clear, "returns_policy_ok", 0)
+	}
 	expect(t, "no page", Returns(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Unknown, "no_returns_policy_found", 0)
 	expect(t, "unreachable", Returns(Evidence{}), Unknown, "site_unreachable", 0)
 
@@ -112,6 +123,15 @@ func TestReturnsAndShipping(t *testing.T) {
 	expect(t, "asia en", ShippingOrigin(ship("All orders ship from our warehouse in China.")), Hit, "ships_from_asia", 10)
 	expect(t, "customs", ShippingOrigin(ship("Des frais de douane peuvent s'appliquer à la livraison.")), Hit, "customs_duties_mentioned", 5)
 	expect(t, "normal", ShippingOrigin(ship("Expédié depuis Lyon par Colissimo sous 48 h.")), Clear, "shipping_ok", 0)
+	expect(t, "outside EU", ShippingOrigin(ship("Selon la disponibilité, un colis peut être expédié depuis un entrepôt situé en dehors de l'Union européenne.")), Hit, "ships_from_outside_eu", 10)
+	// Customs duties for deliveries abroad are ordinary.
+	for _, text := range []string{
+		"Pour les livraisons hors Union européenne, des droits de douane ou frais d'importation peuvent être dus.",
+		"Pour les produits expédiés vers la Suisse et le Royaume-Uni, nous prenons à notre charge les éventuels droits de douane.",
+		"Sélectionnez le bon pays de livraison pour connaître les taxes, droits de douane et frais de livraison applicables.",
+	} {
+		expect(t, text, ShippingOrigin(ship(text)), Clear, "shipping_ok", 0)
+	}
 	// "Chine" as a destination or a product origin must not trigger S9.
 	expect(t, "porcelain", ShippingOrigin(ship("Livraison en France. Nos tasses en porcelaine de Limoges.")), Clear, "shipping_ok", 0)
 	expect(t, "no page", ShippingOrigin(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Unknown, "no_shipping_policy_found", 0)
@@ -124,7 +144,10 @@ func TestClosingStoryAndLegalEntity(t *testing.T) {
 	expect(t, "normal", ClosingStory(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "Fermeture annuelle du 1er au 15 août. Soldes d'été."})}), Clear, "no_closing_story", 0)
 
 	named := legal.Facts{CompanyName: "Atelier Dupont SARL", SIREN: []string{"732829320"}}
-	expect(t, "no notice", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Hit, "no_legal_notice", 25)
+	expect(t, "no notice", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x", site.Shipping: "Livraison en 48 h."})}), Hit, "no_legal_notice", 25)
+	// A storefront of which only the home page could be read is not a shop without a legal notice.
+	expect(t, "home only", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Home: "x"})}), Unknown, "site_pages_not_found", 0)
+	expect(t, "legal form", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "x"}), Legal: legal.Facts{EntityHint: "Thomann GmbH"}}), Clear, "legal_entity_named", 0)
 	expect(t, "placeholder", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "x"}), Legal: legal.Facts{Placeholder: true}}), Hit, "legal_notice_placeholder", 25)
 	expect(t, "anonymous", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "Bienvenue."})}), Hit, "no_legal_entity", 25)
 	expect(t, "named", NoLegalEntity(Evidence{Snapshot: pages(map[site.Kind]string{site.Legal: "x"}), Legal: named}), Clear, "legal_entity_named", 0)

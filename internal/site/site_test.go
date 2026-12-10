@@ -112,3 +112,33 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+func TestDiscoverPrefersThePageOverTheBanner(t *testing.T) {
+	base, _ := url.Parse("https://www.shop.example.fr/")
+	links := []Link{
+		{Text: "LE CALENDRIER DE L'AVENT EST DE RETOUR ! LE CALENDRIER DE L'AVENT : UNE SURPRISE PAR JOUR !", Href: "/pages/calendrier"},
+		{Text: "PC portable reconditionné", Href: "/pc-portable-reconditionne/l8085/"},
+		{Text: "Conditions des offres en cours", Href: "/pages/conditions-des-offres-en-cours"},
+		{Text: "Faire un retour", Href: "/pages/faire-un-retour"},
+		{Text: "CGV", Href: "/policies/terms-of-sale"},
+		{Text: "Note legali", Href: "/pages/note-legali"},
+		{Text: "Spedizioni", Href: "/pages/spedizioni"},
+		{Text: "Kontakt", Href: "/kontakt"},
+	}
+	got := discover(base, "example.fr", links)
+	want := map[Kind]string{
+		Returns:  "https://www.shop.example.fr/pages/faire-un-retour",
+		Terms:    "https://www.shop.example.fr/policies/terms-of-sale",
+		Legal:    "https://www.shop.example.fr/pages/note-legali",
+		Shipping: "https://www.shop.example.fr/pages/spedizioni",
+		Contact:  "https://www.shop.example.fr/kontakt",
+	}
+	if len(got) != len(want) {
+		t.Errorf("got %v", got)
+	}
+	for kind, u := range want {
+		if got[kind] != u {
+			t.Errorf("%s: got %q, want %q", kind, got[kind], u)
+		}
+	}
+}

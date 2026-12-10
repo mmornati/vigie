@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeResolver maps host names to scripted answers. Each lookup of a name
@@ -355,4 +356,37 @@ func TestConcurrentFetchesCannotOverdrawByteBudget(t *testing.T) {
 	if left < 0 {
 		t.Fatalf("byte budget went negative: %d", left)
 	}
+}
+
+// TestConcurrentSmallPagesDoNotExhaustByteBudget is the case of a shop whose
+// policy pages are read in parallel: each read reserves a whole body, so the
+// reservations alone exceed the budget, yet the pages are small and all of
+// them must be read.
+func TestConcurrentSmallPagesDoNotExhaustByteBudget(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		time.Sleep(20 * time.Millisecond)
+		w.Write([]byte(strings.Repeat("c", 1000)))
+	}))
+	defer srv.Close()
+	res := &fakeResolver{answers: map[string][][]string{"shop.example.com": {{"127.0.0.1"}}}}
+	f := newLocalFetcher(t, srv, res)
+	s := f.NewSession(100, f.maxBody+10_000)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp, err := s.Get(context.Background(), shopURL(srv, "/"))
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+				return
+			}
+			if len(resp.Body) != 1000 || resp.Truncated {
+				t.Errorf("got %d bytes, truncated=%v", len(resp.Body), resp.Truncated)
+			}
+		}()
+	}
+	wg.Wait()
 }

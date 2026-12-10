@@ -91,6 +91,25 @@ func RegistrantMismatch(ev Evidence) Result {
 	return unknown(id, weight, "registrant_not_comparable")
 }
 
+// contactPagesRead reports whether a page where a shop gives its identity
+// and contact details was read. When only the home page could be read (a
+// storefront drawn by scripts, a footer loaded later), the absence of a
+// phone number, an e-mail address or a legal notice is not a finding: it
+// was not looked at.
+func contactPagesRead(s *site.Snapshot) bool {
+	return s.Text(site.Legal) != "" || s.Text(site.Terms) != "" || s.Text(site.Contact) != ""
+}
+
+// onlyHome reports whether no page other than the home page was read.
+func onlyHome(s *site.Snapshot) bool {
+	for kind, p := range s.Pages {
+		if kind != site.Home && p != nil && p.Text != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // NoPhone is S6.
 func NoPhone(ev Evidence) Result {
 	const id, weight = "S6", 5
@@ -99,6 +118,9 @@ func NoPhone(ev Evidence) Result {
 	}
 	if len(ev.Legal.Phones) > 0 {
 		return clear(id, weight, "phone_present")
+	}
+	if !contactPagesRead(ev.Snapshot) {
+		return unknown(id, weight, "contact_pages_not_found")
 	}
 	return hit(id, weight, 5, "no_phone", nil)
 }
@@ -110,6 +132,9 @@ func ContactEmail(ev Evidence) Result {
 		return unknown(id, weight, "site_unreachable")
 	}
 	if len(ev.Legal.Emails) == 0 {
+		if !contactPagesRead(ev.Snapshot) {
+			return unknown(id, weight, "contact_pages_not_found")
+		}
 		return hit(id, weight, 10, "no_contact_email", nil)
 	}
 	if !ev.Mail.Checked {
@@ -135,7 +160,9 @@ func ContactEmail(ev Evidence) Result {
 var (
 	reReturnOnRequest = regexp.MustCompile(`(?i)adresse de retour[^.\n]{0,160}(?:communiqu|envoy|fourni|transmis|indiqu)[^.\n]{0,80}(?:e-?mail|courriel|demande|contact)|(?:return address|retouradres)[^.\n]{0,160}(?:provided|sent|communicated|given|verstrekt)[^.\n]{0,80}(?:e-?mail|request|contact)|contactez[^.\n]{0,80}(?:pour|afin d')[^.\n]{0,40}(?:obtenir|recevoir|connaître)[^.\n]{0,40}adresse de retour`)
 	reReturnAsia      = regexp.MustCompile(`(?i)(?:retour|renvo|return)[^.\n]{0,160}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)`)
-	rePartialRefund   = regexp.MustCompile(`(?i)remboursement partiel|partial refund|garder (?:l'article|le produit|votre commande)[^.\n]{0,80}rembours|keep the (?:item|product)[^.\n]{0,80}refund`)
+	// A partial refund offered in place of a return. The words alone are not
+	// enough: honest terms use them for loyalty points or damaged returns.
+	rePartialRefund = regexp.MustCompile(`(?i)(?:proposer|proposons|offrir|offrons|offer)[^.\n]{0,60}(?:remboursement partiel|partial refund)|(?:remboursement partiel|partial refund)[^.\n]{0,100}(?:si vous (?:gardez|conservez)|sans (?:retourner|renvoyer|retour)|au lieu d|plut[ôo]t que|instead of|without return|if you keep|and keep)|(?:garder|conserver) (?:l'article|le produit|votre commande)[^.\n]{0,80}rembours|keep the (?:item|product)[^.\n]{0,80}refund`)
 )
 
 // Returns is S8: return conditions that make a refund impractical.
@@ -165,9 +192,24 @@ func Returns(ev Evidence) Result {
 }
 
 var (
-	reShipsFromAsia = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|livr[ée]e?s?|ship(?:s|ped|ping)?|dispatched)[^.\n]{0,80}(?:depuis|de|from|d')[^.\n]{0,60}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|entrep[ôo]ts?[^.\n]{0,80}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|warehouses?[^.\n]{0,80}(?:\bchina\b|\basia\b|hong[ -]?kong)`)
-	reCustoms       = regexp.MustCompile(`(?i)droits? de douane|frais de douane|taxes? d'importation|customs (?:dut|fee|charge)|import (?:dut|tax)`)
+	reShipsFromAsia      = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|livr[ée]e?s?|ship(?:s|ped|ping)?|dispatched)[^.\n]{0,80}(?:depuis|de|from|d')[^.\n]{0,60}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|entrep[ôo]ts?[^.\n]{0,80}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|warehouses?[^.\n]{0,80}(?:\bchina\b|\basia\b|hong[ -]?kong)`)
+	reShipsFromOutsideEU = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|ship(?:s|ped)?|dispatched)[^.\n]{0,60}(?:depuis|from)[^.\n]{0,80}(?:en dehors de l'Union europ[ée]enne|hors (?:de l')?(?:UE|Union europ[ée]enne)|outside (?:of )?the (?:EU|European Union))|(?:entrep[ôo]ts?|warehouses?)[^.\n]{0,40}(?:en dehors de l'Union europ[ée]enne|hors (?:de l')?(?:UE|Union europ[ée]enne)|outside (?:of )?the (?:EU|European Union))`)
+	reCustoms            = regexp.MustCompile(`(?i)[^.\n]{0,200}(?:droits? de douane|frais de douane|taxes? d'importation|customs (?:dut|fee|charge)|import (?:dut|tax))[^.\n]{0,200}`)
+	// reExport marks a sentence about deliveries abroad, where customs duties
+	// are ordinary.
+	reExport = regexp.MustCompile(`(?i)livraisons? (?:hors|en dehors)|hors (?:de l')?(?:UE|Union europ[ée]enne|France)|en dehors de la France|\bSuisse\b|Royaume-Uni|DOM[- ]TOM|outre-mer|international|[àa] l'[ée]tranger|selon les pays|pays de livraison|outside (?:of )?(?:the )?(?:EU|European Union|France)|non-EU|\bSwitzerland\b|United Kingdom`)
 )
+
+// customsForDomesticDelivery reports whether customs duties are mentioned
+// in a sentence that is not about deliveries abroad.
+func customsForDomesticDelivery(text string) bool {
+	for _, sentence := range reCustoms.FindAllString(text, 20) {
+		if !reExport.MatchString(sentence) {
+			return true
+		}
+	}
+	return false
+}
 
 // ShippingOrigin is S9.
 func ShippingOrigin(ev Evidence) Result {
@@ -182,7 +224,9 @@ func ShippingOrigin(ev Evidence) Result {
 	switch {
 	case reShipsFromAsia.MatchString(text) || ev.Model.ShipsFromAsia:
 		return hit(id, weight, 10, "ships_from_asia", nil)
-	case reCustoms.MatchString(text) && frenchPresentation(ev):
+	case reShipsFromOutsideEU.MatchString(text):
+		return hit(id, weight, 10, "ships_from_outside_eu", nil)
+	case frenchPresentation(ev) && customsForDomesticDelivery(text):
 		return hit(id, weight, 5, "customs_duties_mentioned", nil)
 	}
 	return clear(id, weight, "shipping_ok")
@@ -255,7 +299,13 @@ func NoLegalEntity(ev Evidence) Result {
 		return unknown(id, weight, "site_unreachable")
 	}
 	switch {
-	case s.Text(site.Legal) == "" && s.Text(site.Terms) == "" && !ev.Legal.HasEntity():
+	case ev.Legal.HasEntity() && !ev.Legal.Placeholder:
+		return clear(id, weight, "legal_entity_named")
+	case onlyHome(s):
+		// Nothing but the home page was read: Vigie cannot tell a shop
+		// without a legal notice from a site it could not browse.
+		return unknown(id, weight, "site_pages_not_found")
+	case s.Text(site.Legal) == "" && s.Text(site.Terms) == "":
 		return hit(id, weight, 25, "no_legal_notice", nil)
 	case ev.Legal.Placeholder:
 		return hit(id, weight, 25, "legal_notice_placeholder", nil)

@@ -214,6 +214,8 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 			snap := site.Collect(ctx, sess.Get, ev.Domain, home)
 			ev.Snapshot = snap
 			ev.Legal = legal.Extract(snap.AllText(site.Legal, site.Terms, site.Contact))
+			// Contact details often sit in the home page footer only.
+			ev.Legal.AddContacts(snap.Text(site.Home))
 			var inner sync.WaitGroup
 			inner.Add(2)
 			go func() {

@@ -76,6 +76,7 @@ var messages = map[string]pair{
 	"no_returns_policy_found": {"Aucune politique de retour n'a été trouvée.", "No returns policy was found."},
 	// S9
 	"ships_from_asia":          {"Les articles sont expédiés depuis l'Asie.", "Items are shipped from Asia."},
+	"ships_from_outside_eu":    {"Des commandes peuvent être expédiées depuis l'extérieur de l'Union européenne.", "Orders may be shipped from outside the European Union."},
 	"customs_duties_mentioned": {"Des droits de douane sont évoqués pour une livraison en France.", "Customs duties are mentioned for delivery to France."},
 	"shipping_ok":              {"Les conditions de livraison paraissent normales.", "The shipping conditions look normal."},
 	"no_shipping_policy_found": {"Aucune politique de livraison n'a été trouvée.", "No shipping policy was found."},
@@ -88,6 +89,8 @@ var messages = map[string]pair{
 	"no_known_network":         {"Aucun réseau connu ne correspond.", "No known network matches."},
 	"no_network_list":          {"Aucune liste de réseaux connus n'est configurée.", "No list of known networks is configured."},
 	// S13
+	"contact_pages_not_found":  {"Les pages de contact et les mentions légales n'ont pas pu être lues.", "The contact and legal pages could not be read."},
+	"site_pages_not_found":     {"Seule la page d'accueil a pu être lue.", "Only the home page could be read."},
 	"no_legal_notice":          {"Aucune mention légale n'a été trouvée.", "No legal notice was found."},
 	"legal_notice_placeholder": {"Les mentions légales sont un modèle non rempli.", "The legal notice is an unfilled template."},
 	"no_legal_entity":          {"Aucune société n'est identifiée comme vendeur.", "No company is identified as the seller."},

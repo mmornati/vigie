@@ -3,7 +3,7 @@ module github.com/mmornati/vigie
 go 1.27.5
 
 require (
-	github.com/anthropics/anthropic-sdk-go/v2 v2.19.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.21.0
 	golang.org/x/net v0.64.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.64.0

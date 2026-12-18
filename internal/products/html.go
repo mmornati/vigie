@@ -28,8 +28,8 @@ var (
 const maxAmountsPerProduct = 4
 
 // Bounds on the work one page can cost. A page nests "price" wrappers at
-// will, and each one is searched: the node budget caps the total, however
-// the page is built.
+// will, and each one is searched: the budget, spent by every node visited
+// and every 64 bytes of text read, caps the total however the page is built.
 const (
 	maxHTMLProducts = 500
 	maxHTMLNodes    = 400_000
@@ -69,6 +69,11 @@ func ParseHTML(body []byte) Stats {
 					}
 					return
 				}
+				if len(found) == 0 {
+					// No amount anywhere below: nothing a nested block
+					// could find by searching the same text again.
+					return
+				}
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -88,6 +93,8 @@ func amounts(n *html.Node, reference bool, out *[]amount, budget *int) {
 		return
 	}
 	if n.Type == html.TextNode {
+		// Reading text costs in proportion to its length.
+		*budget -= len(n.Data) / 64
 		for _, m := range reAmount.FindAllStringSubmatch(n.Data, 8) {
 			raw := m[1]
 			if raw == "" {

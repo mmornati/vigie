@@ -128,6 +128,14 @@ func TestParseHTMLWorkIsBounded(t *testing.T) {
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("took %v", d)
 	}
+	// The same nesting around one long text, with and without amounts in it.
+	for _, text := range []string{strings.Repeat("lorem ipsum ", 80000), strings.Repeat("1,00 € ", 80000)} {
+		start = time.Now()
+		ParseHTML([]byte(strings.Repeat(`<div class="price">`, 400) + text))
+		if d := time.Since(start); d > 2*time.Second {
+			t.Errorf("one long text: took %v", d)
+		}
+	}
 	var many strings.Builder
 	for i := 0; i < 2000; i++ {
 		many.WriteString(card("", "9,00 €"))

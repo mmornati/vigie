@@ -115,12 +115,13 @@ type Document struct {
 const MaxDocumentBytes = 30000
 
 // NewDocument builds a Document from sections, cutting each one to its
-// budget (in bytes, on a character boundary). Empty sections are dropped.
+// budget (in bytes, on a character boundary). Empty sections are dropped,
+// and bank account and card numbers are replaced by a fixed mark.
 func NewDocument(budgets map[string]int, sections ...Section) Document {
 	var doc Document
 	total := 0
 	for _, s := range sections {
-		text := strings.TrimSpace(s.Text)
+		text := maskBankNumbers(strings.TrimSpace(s.Text))
 		limit := min(budgets[s.Name], MaxDocumentBytes-total)
 		if text == "" || limit <= 0 {
 			continue

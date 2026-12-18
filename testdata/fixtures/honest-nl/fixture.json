@@ -1,0 +1,39 @@
+{
+  "url": "https://fietsen-fixture.nl/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S3": "clear/vat_verified",
+    "S13": "clear",
+    "S1": "clear/domain_age_ok"
+  },
+  "mx": [
+    "fietsen-fixture.nl"
+  ],
+  "routes": {
+    "https://fietsen-fixture.nl/": {
+      "file": "home.html"
+    },
+    "https://fietsen-fixture.nl/colofon": {
+      "file": "colofon.html"
+    },
+    "https://fietsen-fixture.nl/algemene-voorwaarden": {
+      "file": "algemene-voorwaarden.html"
+    },
+    "https://fietsen-fixture.nl/verzending": {
+      "file": "verzending.html"
+    },
+    "https://fietsen-fixture.nl/retourneren": {
+      "file": "retourneren.html"
+    },
+    "https://fietsen-fixture.nl/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.sidn.nl/domain/fietsen-fixture.nl": {
+      "file": "rdap.json"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/NL/vat/123456789B01": {
+      "file": "vies.json"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "url": "https://lunettes-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S3": "hit/company_name_mismatch"
+  },
+  "known_gap": "B: one hard finding alone still leaves the shop green",
+  "mx": [
+    "lunettes-fixture.fr"
+  ],
+  "routes": {
+    "https://lunettes-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://lunettes-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://lunettes-fixture.fr/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://lunettes-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://lunettes-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://lunettes-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://lunettes-fixture.fr/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.nic.fr/domain/lunettes-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=900000068": {
+      "file": "registre.json"
+    }
+  }
+}

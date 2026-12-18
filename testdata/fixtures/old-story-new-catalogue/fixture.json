@@ -1,0 +1,42 @@
+{
+  "url": "https://tricots-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S14": "hit/new_catalogue_old_story",
+    "S1": "hit/domain_age_lt_6m"
+  },
+  "known_gap": "B: one hard finding alone still leaves the shop green",
+  "mx": [
+    "tricots-fixture.com"
+  ],
+  "routes": {
+    "https://tricots-fixture.com/": {
+      "file": "home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://tricots-fixture.com/pages/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://tricots-fixture.com/pages/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://tricots-fixture.com/pages/livraison": {
+      "file": "livraison.html"
+    },
+    "https://tricots-fixture.com/pages/retours": {
+      "file": "retours.html"
+    },
+    "https://tricots-fixture.com/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/tricots-fixture.com": {
+      "file": "rdap.json"
+    },
+    "https://tricots-fixture.com/products.json?limit=100": {
+      "file": "products.json"
+    }
+  }
+}

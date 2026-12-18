@@ -1,0 +1,36 @@
+{
+  "url": "https://chaussures-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S13": "hit/no_legal_entity",
+    "S1": "hit/domain_age_lt_6m"
+  },
+  "known_gap": "B: the legal notice names only the hosting company, and S13 takes it for the seller",
+  "mx": [
+    "chaussures-fixture.com"
+  ],
+  "routes": {
+    "https://chaussures-fixture.com/": {
+      "file": "home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://chaussures-fixture.com/pages/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://chaussures-fixture.com/pages/livraison": {
+      "file": "livraison.html"
+    },
+    "https://chaussures-fixture.com/pages/retours": {
+      "file": "retours.html"
+    },
+    "https://chaussures-fixture.com/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/chaussures-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

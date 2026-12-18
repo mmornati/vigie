@@ -1,0 +1,32 @@
+{
+  "url": "https://moden-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S10": "hit/closing_down_story",
+    "S8": "hit/returns_impractical",
+    "S13": "hit/no_legal_notice",
+    "S1": "hit/domain_age_lt_3m"
+  },
+  "known_gap": "C: the closing story and the return address on request are only recognised in French and English",
+  "mx": [
+    "moden-fixture.com"
+  ],
+  "routes": {
+    "https://moden-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://moden-fixture.com/versand": {
+      "file": "versand.html"
+    },
+    "https://moden-fixture.com/widerruf": {
+      "file": "widerruf.html"
+    },
+    "https://moden-fixture.com/kontakt": {
+      "file": "kontakt.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/moden-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

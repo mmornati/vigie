@@ -1,0 +1,20 @@
+{
+  "url": "https://ferme-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "unknown",
+  "signals": {
+    "S6": "unknown/site_unreachable"
+  },
+  "mx": [
+    "ferme-fixture.fr"
+  ],
+  "routes": {
+    "https://ferme-fixture.fr/": {
+      "file": "home.html",
+      "status": 503
+    },
+    "https://rdap.nic.fr/domain/ferme-fixture.fr": {
+      "file": "rdap.json"
+    }
+  }
+}

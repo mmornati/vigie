@@ -82,7 +82,7 @@ vigie eval -llm       # then again with the configured models
 ```
 
 It prints the verdicts, the signals the models moved, the time taken and the summaries, and
-exits with an error if any shop no longer gets its expected verdict.
+exits with an error if any shop no longer gets the verdict and the signals its fixture expects.
 
 ## Updating
 

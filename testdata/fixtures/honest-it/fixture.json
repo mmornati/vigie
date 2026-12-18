@@ -1,0 +1,37 @@
+{
+  "url": "https://ceramiche-fixture.it/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S3": "clear/vat_verified",
+    "S13": "clear",
+    "S1": "clear"
+  },
+  "known_gap": "C: the .it registry has no RDAP service, so the domain age is unknown",
+  "mx": [
+    "ceramiche-fixture.it"
+  ],
+  "routes": {
+    "https://ceramiche-fixture.it/": {
+      "file": "home.html"
+    },
+    "https://ceramiche-fixture.it/note-legali": {
+      "file": "note-legali.html"
+    },
+    "https://ceramiche-fixture.it/condizioni-generali": {
+      "file": "condizioni-generali.html"
+    },
+    "https://ceramiche-fixture.it/spedizione": {
+      "file": "spedizione.html"
+    },
+    "https://ceramiche-fixture.it/resi": {
+      "file": "resi.html"
+    },
+    "https://ceramiche-fixture.it/contatti": {
+      "file": "contatti.html"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/IT/vat/12345678901": {
+      "file": "vies.json"
+    }
+  }
+}

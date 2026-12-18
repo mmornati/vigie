@@ -1,0 +1,362 @@
+[
+ {
+  "id": 1,
+  "name": "Article 1",
+  "prices": {
+   "price": "2000",
+   "regular_price": "2352",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 2,
+  "name": "Article 2",
+  "prices": {
+   "price": "2100",
+   "regular_price": "2470",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 3,
+  "name": "Article 3",
+  "prices": {
+   "price": "2200",
+   "regular_price": "2588",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 4,
+  "name": "Article 4",
+  "prices": {
+   "price": "2300",
+   "regular_price": "2705",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 5,
+  "name": "Article 5",
+  "prices": {
+   "price": "2400",
+   "regular_price": "2823",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 6,
+  "name": "Article 6",
+  "prices": {
+   "price": "2500",
+   "regular_price": "2500",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 7,
+  "name": "Article 7",
+  "prices": {
+   "price": "2600",
+   "regular_price": "2600",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 8,
+  "name": "Article 8",
+  "prices": {
+   "price": "2700",
+   "regular_price": "2700",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 9,
+  "name": "Article 9",
+  "prices": {
+   "price": "2800",
+   "regular_price": "2800",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 10,
+  "name": "Article 10",
+  "prices": {
+   "price": "2900",
+   "regular_price": "2900",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 11,
+  "name": "Article 11",
+  "prices": {
+   "price": "3000",
+   "regular_price": "3000",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 12,
+  "name": "Article 12",
+  "prices": {
+   "price": "3100",
+   "regular_price": "3100",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 13,
+  "name": "Article 13",
+  "prices": {
+   "price": "3200",
+   "regular_price": "3200",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 14,
+  "name": "Article 14",
+  "prices": {
+   "price": "3300",
+   "regular_price": "3300",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 15,
+  "name": "Article 15",
+  "prices": {
+   "price": "3400",
+   "regular_price": "3400",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 16,
+  "name": "Article 16",
+  "prices": {
+   "price": "3500",
+   "regular_price": "3500",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 17,
+  "name": "Article 17",
+  "prices": {
+   "price": "3600",
+   "regular_price": "3600",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 18,
+  "name": "Article 18",
+  "prices": {
+   "price": "3700",
+   "regular_price": "3700",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 19,
+  "name": "Article 19",
+  "prices": {
+   "price": "3800",
+   "regular_price": "3800",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 20,
+  "name": "Article 20",
+  "prices": {
+   "price": "3900",
+   "regular_price": "3900",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 21,
+  "name": "Article 21",
+  "prices": {
+   "price": "4000",
+   "regular_price": "4000",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 22,
+  "name": "Article 22",
+  "prices": {
+   "price": "4100",
+   "regular_price": "4100",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 23,
+  "name": "Article 23",
+  "prices": {
+   "price": "4200",
+   "regular_price": "4200",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 24,
+  "name": "Article 24",
+  "prices": {
+   "price": "4300",
+   "regular_price": "4300",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 25,
+  "name": "Article 25",
+  "prices": {
+   "price": "4400",
+   "regular_price": "4400",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 26,
+  "name": "Article 26",
+  "prices": {
+   "price": "4500",
+   "regular_price": "4500",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 27,
+  "name": "Article 27",
+  "prices": {
+   "price": "4600",
+   "regular_price": "4600",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 28,
+  "name": "Article 28",
+  "prices": {
+   "price": "4700",
+   "regular_price": "4700",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 29,
+  "name": "Article 29",
+  "prices": {
+   "price": "4800",
+   "regular_price": "4800",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 30,
+  "name": "Article 30",
+  "prices": {
+   "price": "4900",
+   "regular_price": "4900",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 31,
+  "name": "Article 31",
+  "prices": {
+   "price": "5000",
+   "regular_price": "5000",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 32,
+  "name": "Article 32",
+  "prices": {
+   "price": "5100",
+   "regular_price": "5100",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 33,
+  "name": "Article 33",
+  "prices": {
+   "price": "5200",
+   "regular_price": "5200",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 34,
+  "name": "Article 34",
+  "prices": {
+   "price": "5300",
+   "regular_price": "5300",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 35,
+  "name": "Article 35",
+  "prices": {
+   "price": "5400",
+   "regular_price": "5400",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 36,
+  "name": "Article 36",
+  "prices": {
+   "price": "5500",
+   "regular_price": "5500",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 37,
+  "name": "Article 37",
+  "prices": {
+   "price": "5600",
+   "regular_price": "5600",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 38,
+  "name": "Article 38",
+  "prices": {
+   "price": "5700",
+   "regular_price": "5700",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 39,
+  "name": "Article 39",
+  "prices": {
+   "price": "5800",
+   "regular_price": "5800",
+   "currency_code": "EUR"
+  }
+ },
+ {
+  "id": 40,
+  "name": "Article 40",
+  "prices": {
+   "price": "5900",
+   "regular_price": "5900",
+   "currency_code": "EUR"
+  }
+ }
+]

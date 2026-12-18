@@ -1,0 +1,41 @@
+{
+  "url": "https://jouets-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S5": "unknown/no_product_data",
+    "S4": "clear/registrant_matches"
+  },
+  "mx": [
+    "jouets-fixture.fr"
+  ],
+  "routes": {
+    "https://jouets-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://jouets-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://jouets-fixture.fr/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://jouets-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://jouets-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://jouets-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://jouets-fixture.fr/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.nic.fr/domain/jouets-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=900000035": {
+      "file": "registre.json"
+    }
+  }
+}

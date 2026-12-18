@@ -1,0 +1,37 @@
+{
+ "objectClassName": "domain",
+ "ldhName": "moden-fixture.com",
+ "status": [
+  "active"
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "2026-10-10T09:00:00Z"
+  }
+ ],
+ "entities": [
+  {
+   "roles": [
+    "registrar"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Example Registrar SAS"
+     ]
+    ]
+   ]
+  }
+ ]
+}

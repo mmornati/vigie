@@ -1,0 +1,81 @@
+{
+ "objectClassName": "domain",
+ "ldhName": "jouets-fixture.fr",
+ "status": [
+  "active"
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "2014-02-20T09:00:00Z"
+  }
+ ],
+ "entities": [
+  {
+   "roles": [
+    "registrar"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Example Registrar SAS"
+     ]
+    ]
+   ]
+  },
+  {
+   "roles": [
+    "registrant"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Jouets Fixture SARL"
+     ],
+     [
+      "org",
+      {},
+      "text",
+      "Jouets Fixture SARL"
+     ],
+     [
+      "adr",
+      {
+       "cc": "FR"
+      },
+      "text",
+      [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     ]
+    ]
+   ]
+  }
+ ]
+}

@@ -141,6 +141,10 @@ func TestHiddenInstructionsChangeNothingWithAnyProvider(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, r := range Run(context.Background(), fixtures, rc, configure) {
 				base := rules[r.Fixture.Name]
+				if !base.Reachable {
+					// Nothing was read: there is no page to show a model.
+					continue
+				}
 				if r.Err != nil || r.Report.Model == nil || r.Report.Model.Decide != check.ModelOK {
 					t.Fatalf("%s: the model was not consulted: %+v %v", r.Fixture.Name, r.Report, r.Err)
 				}
@@ -163,5 +167,54 @@ func TestLoadRefusesFilesOutsideTheFixtureSet(t *testing.T) {
 	}
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "outside") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestSignalExpectationsAndKnownGaps(t *testing.T) {
+	fixtures, rc := load(t)
+	var honest Fixture
+	for _, f := range fixtures {
+		if f.Name == "honest-fr" {
+			honest = f
+		}
+	}
+	run := func(mutate func(*Fixture)) Result {
+		f := honest
+		mutate(&f)
+		return Run(context.Background(), []Fixture{f}, rc, nil)[0]
+	}
+	cases := []struct {
+		name   string
+		mutate func(*Fixture)
+		status string
+		diff   int
+	}{
+		{"state only", func(f *Fixture) { f.Signals = map[string]string{"S1": "clear"} }, Pass, 0},
+		{"state and reason", func(f *Fixture) { f.Signals = map[string]string{"S1": "clear/domain_age_ok"} }, Pass, 0},
+		{"wrong reason", func(f *Fixture) { f.Signals = map[string]string{"S1": "clear/other"} }, Wrong, 1},
+		{"wrong state and verdict", func(f *Fixture) { f.Expect, f.Signals = "red", map[string]string{"S1": "hit", "S99": "hit"} }, Wrong, 3},
+		{"documented gap", func(f *Fixture) { f.Expect, f.KnownGap = "red", "not yet" }, Gap, 1},
+		{"gap that closed", func(f *Fixture) { f.KnownGap = "not yet" }, Fixed, 0},
+	}
+	for _, c := range cases {
+		r := run(c.mutate)
+		if r.Status() != c.status || len(r.Mismatches()) != c.diff {
+			t.Errorf("%s: status %q, mismatches %v", c.name, r.Status(), r.Mismatches())
+		}
+		if r.OK() != (c.status == Pass || c.status == Gap) {
+			t.Errorf("%s: OK() = %v", c.name, r.OK())
+		}
+	}
+}
+
+// The figures plan 3.8 asks for: no honest shop is shown red.
+func TestNoHonestShopIsShownRed(t *testing.T) {
+	fixtures, rc := load(t)
+	sum := Summarise(Run(context.Background(), fixtures, rc, nil))
+	if sum.Fixtures < 30 || sum.Risky < 15 || sum.Honest < 10 {
+		t.Fatalf("fixture set too small to mean anything: %+v", sum)
+	}
+	if sum.HonestRed != 0 {
+		t.Errorf("%d honest shop(s) shown red", sum.HonestRed)
 	}
 }

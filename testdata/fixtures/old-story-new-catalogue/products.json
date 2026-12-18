@@ -1,0 +1,514 @@
+{
+ "products": [
+  {
+   "id": 1000,
+   "title": "Article 1",
+   "handle": "article-1",
+   "created_at": "2026-10-20T10:00:00+00:00",
+   "published_at": "2026-10-20T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5000,
+     "title": "M",
+     "price": "20.00",
+     "compare_at_price": "25.00",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1001,
+   "title": "Article 2",
+   "handle": "article-2",
+   "created_at": "2026-10-21T10:00:00+00:00",
+   "published_at": "2026-10-21T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5001,
+     "title": "M",
+     "price": "21.00",
+     "compare_at_price": "26.25",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1002,
+   "title": "Article 3",
+   "handle": "article-3",
+   "created_at": "2026-10-22T10:00:00+00:00",
+   "published_at": "2026-10-22T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5002,
+     "title": "M",
+     "price": "22.00",
+     "compare_at_price": "27.50",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1003,
+   "title": "Article 4",
+   "handle": "article-4",
+   "created_at": "2026-10-23T10:00:00+00:00",
+   "published_at": "2026-10-23T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5003,
+     "title": "M",
+     "price": "23.00",
+     "compare_at_price": "28.75",
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1004,
+   "title": "Article 5",
+   "handle": "article-5",
+   "created_at": "2026-10-24T10:00:00+00:00",
+   "published_at": "2026-10-24T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5004,
+     "title": "M",
+     "price": "24.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1005,
+   "title": "Article 6",
+   "handle": "article-6",
+   "created_at": "2026-10-25T10:00:00+00:00",
+   "published_at": "2026-10-25T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5005,
+     "title": "M",
+     "price": "25.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1006,
+   "title": "Article 7",
+   "handle": "article-7",
+   "created_at": "2026-10-26T10:00:00+00:00",
+   "published_at": "2026-10-26T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5006,
+     "title": "M",
+     "price": "26.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1007,
+   "title": "Article 8",
+   "handle": "article-8",
+   "created_at": "2026-10-27T10:00:00+00:00",
+   "published_at": "2026-10-27T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5007,
+     "title": "M",
+     "price": "27.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1008,
+   "title": "Article 9",
+   "handle": "article-9",
+   "created_at": "2026-10-28T10:00:00+00:00",
+   "published_at": "2026-10-28T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5008,
+     "title": "M",
+     "price": "28.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1009,
+   "title": "Article 10",
+   "handle": "article-10",
+   "created_at": "2026-10-29T10:00:00+00:00",
+   "published_at": "2026-10-29T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5009,
+     "title": "M",
+     "price": "29.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1010,
+   "title": "Article 11",
+   "handle": "article-11",
+   "created_at": "2026-10-30T10:00:00+00:00",
+   "published_at": "2026-10-30T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5010,
+     "title": "M",
+     "price": "30.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1011,
+   "title": "Article 12",
+   "handle": "article-12",
+   "created_at": "2026-10-31T10:00:00+00:00",
+   "published_at": "2026-10-31T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5011,
+     "title": "M",
+     "price": "31.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1012,
+   "title": "Article 13",
+   "handle": "article-13",
+   "created_at": "2026-11-01T10:00:00+00:00",
+   "published_at": "2026-11-01T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5012,
+     "title": "M",
+     "price": "32.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1013,
+   "title": "Article 14",
+   "handle": "article-14",
+   "created_at": "2026-11-02T10:00:00+00:00",
+   "published_at": "2026-11-02T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5013,
+     "title": "M",
+     "price": "33.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1014,
+   "title": "Article 15",
+   "handle": "article-15",
+   "created_at": "2026-11-03T10:00:00+00:00",
+   "published_at": "2026-11-03T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5014,
+     "title": "M",
+     "price": "34.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1015,
+   "title": "Article 16",
+   "handle": "article-16",
+   "created_at": "2026-11-04T10:00:00+00:00",
+   "published_at": "2026-11-04T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5015,
+     "title": "M",
+     "price": "35.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1016,
+   "title": "Article 17",
+   "handle": "article-17",
+   "created_at": "2026-11-05T10:00:00+00:00",
+   "published_at": "2026-11-05T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5016,
+     "title": "M",
+     "price": "36.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1017,
+   "title": "Article 18",
+   "handle": "article-18",
+   "created_at": "2026-11-06T10:00:00+00:00",
+   "published_at": "2026-11-06T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5017,
+     "title": "M",
+     "price": "37.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1018,
+   "title": "Article 19",
+   "handle": "article-19",
+   "created_at": "2026-11-07T10:00:00+00:00",
+   "published_at": "2026-11-07T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5018,
+     "title": "M",
+     "price": "38.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1019,
+   "title": "Article 20",
+   "handle": "article-20",
+   "created_at": "2026-11-08T10:00:00+00:00",
+   "published_at": "2026-11-08T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5019,
+     "title": "M",
+     "price": "39.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1020,
+   "title": "Article 21",
+   "handle": "article-21",
+   "created_at": "2026-11-09T10:00:00+00:00",
+   "published_at": "2026-11-09T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5020,
+     "title": "M",
+     "price": "40.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1021,
+   "title": "Article 22",
+   "handle": "article-22",
+   "created_at": "2026-11-10T10:00:00+00:00",
+   "published_at": "2026-11-10T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5021,
+     "title": "M",
+     "price": "41.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1022,
+   "title": "Article 23",
+   "handle": "article-23",
+   "created_at": "2026-11-11T10:00:00+00:00",
+   "published_at": "2026-11-11T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5022,
+     "title": "M",
+     "price": "42.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1023,
+   "title": "Article 24",
+   "handle": "article-24",
+   "created_at": "2026-11-12T10:00:00+00:00",
+   "published_at": "2026-11-12T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5023,
+     "title": "M",
+     "price": "43.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1024,
+   "title": "Article 25",
+   "handle": "article-25",
+   "created_at": "2026-11-13T10:00:00+00:00",
+   "published_at": "2026-11-13T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5024,
+     "title": "M",
+     "price": "44.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1025,
+   "title": "Article 26",
+   "handle": "article-26",
+   "created_at": "2026-11-14T10:00:00+00:00",
+   "published_at": "2026-11-14T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5025,
+     "title": "M",
+     "price": "45.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1026,
+   "title": "Article 27",
+   "handle": "article-27",
+   "created_at": "2026-11-15T10:00:00+00:00",
+   "published_at": "2026-11-15T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5026,
+     "title": "M",
+     "price": "46.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1027,
+   "title": "Article 28",
+   "handle": "article-28",
+   "created_at": "2026-11-16T10:00:00+00:00",
+   "published_at": "2026-11-16T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5027,
+     "title": "M",
+     "price": "47.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1028,
+   "title": "Article 29",
+   "handle": "article-29",
+   "created_at": "2026-11-17T10:00:00+00:00",
+   "published_at": "2026-11-17T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5028,
+     "title": "M",
+     "price": "48.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  },
+  {
+   "id": 1029,
+   "title": "Article 30",
+   "handle": "article-30",
+   "created_at": "2026-11-18T10:00:00+00:00",
+   "published_at": "2026-11-18T10:00:00+00:00",
+   "vendor": "Fixture",
+   "variants": [
+    {
+     "id": 5029,
+     "title": "M",
+     "price": "49.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ]
+  }
+ ]
+}

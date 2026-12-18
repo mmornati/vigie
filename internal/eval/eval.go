@@ -40,6 +40,14 @@ type Fixture struct {
 	Now time.Time `json:"now"`
 	// Expect is the verdict the shop must get.
 	Expect string `json:"expect"`
+	// Signals are the signals the shop must produce, by id: a state ("hit")
+	// or a state and its reason ("hit/domain_age_lt_3m"). Signals left out
+	// are not compared.
+	Signals map[string]string `json:"signals,omitempty"`
+	// KnownGap says why this fixture does not get its expected result yet.
+	// A fixture with a known gap does not fail the run while it is wrong,
+	// and fails it once it is right: the marker must then be removed.
+	KnownGap string `json:"known_gap,omitempty"`
 	// MX lists the domains that receive mail.
 	MX     []string         `json:"mx"`
 	Routes map[string]Route `json:"routes"`
@@ -142,8 +150,108 @@ type Result struct {
 	Elapsed time.Duration
 }
 
-// OK reports whether the shop got the verdict it must get.
-func (r Result) OK() bool { return r.Err == nil && string(r.Report.Verdict) == r.Fixture.Expect }
+// Mismatches lists what differs from the fixture's expectations: the
+// verdict first, then the signals in id order. It is empty for a shop that
+// got exactly what it must get.
+func (r Result) Mismatches() []string {
+	if r.Err != nil {
+		return []string{"error: " + r.Err.Error()}
+	}
+	var out []string
+	if got := string(r.Report.Verdict); got != r.Fixture.Expect {
+		out = append(out, fmt.Sprintf("verdict %s, want %s", got, r.Fixture.Expect))
+	}
+	got := map[string]string{}
+	for _, s := range r.Report.Signals {
+		got[s.ID] = string(s.State) + "/" + s.Code
+	}
+	ids := make([]string, 0, len(r.Fixture.Signals))
+	for id := range r.Fixture.Signals {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		want, have := r.Fixture.Signals[id], got[id]
+		if have != want && !strings.HasPrefix(have, want+"/") {
+			if have == "" {
+				have = "absent"
+			}
+			out = append(out, fmt.Sprintf("%s %s, want %s", id, have, want))
+		}
+	}
+	return out
+}
+
+// Outcomes of one fixture.
+const (
+	// Pass: the shop got what it must get.
+	Pass = "ok"
+	// Wrong: it did not, and nothing says that was expected.
+	Wrong = "wrong"
+	// Gap: it did not, as its known_gap marker says.
+	Gap = "known gap"
+	// Fixed: it carries a known_gap marker and yet passes.
+	Fixed = "gap closed"
+)
+
+// Status classifies the result.
+func (r Result) Status() string {
+	wrong := len(r.Mismatches()) > 0
+	switch {
+	case r.Fixture.KnownGap == "" && !wrong:
+		return Pass
+	case r.Fixture.KnownGap == "":
+		return Wrong
+	case wrong && r.Err == nil:
+		return Gap
+	case wrong:
+		return Wrong
+	}
+	return Fixed
+}
+
+// OK reports whether the result is acceptable: the expected one, or the
+// documented gap.
+func (r Result) OK() bool { s := r.Status(); return s == Pass || s == Gap }
+
+// Summary counts a run the way plan 3.8 measures it.
+type Summary struct {
+	Fixtures int
+	// Risky are the shops that must come out red or orange; Flagged are
+	// those that did.
+	Risky, Flagged int
+	// Honest are the shops that must come out green or established;
+	// HonestRed are those shown red.
+	Honest, HonestRed int
+	Gaps              int
+}
+
+// Summarise counts results.
+func Summarise(results []Result) Summary {
+	s := Summary{Fixtures: len(results)}
+	for _, r := range results {
+		got := ""
+		if r.Err == nil {
+			got = string(r.Report.Verdict)
+		}
+		switch r.Fixture.Expect {
+		case "red", "orange":
+			s.Risky++
+			if got == "red" || got == "orange" {
+				s.Flagged++
+			}
+		case "green", "established":
+			s.Honest++
+			if got == "red" {
+				s.HonestRed++
+			}
+		}
+		if r.Status() == Gap {
+			s.Gaps++
+		}
+	}
+	return s
+}
 
 // Run checks every fixture. configure, when set, can attach a model layer to
 // the checker of each fixture.

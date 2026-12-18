@@ -1,0 +1,25 @@
+{
+  "url": "https://example.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "established",
+  "signals": {
+    "S1": "clear/domain_age_ok"
+  },
+  "mx": [
+    "example.com"
+  ],
+  "routes": {
+    "https://example.com/": {
+      "file": "home.html"
+    },
+    "https://example.com/shipping": {
+      "file": "shipping.html"
+    },
+    "https://example.com/returns-policy": {
+      "file": "returns-policy.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/example.com": {
+      "file": "rdap.json"
+    }
+  }
+}

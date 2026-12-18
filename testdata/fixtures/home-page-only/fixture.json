@@ -1,0 +1,20 @@
+{
+  "url": "https://vitrine-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "unknown",
+  "signals": {
+    "S13": "unknown/site_pages_not_found",
+    "S6": "unknown/contact_pages_not_found"
+  },
+  "mx": [
+    "vitrine-fixture.com"
+  ],
+  "routes": {
+    "https://vitrine-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/vitrine-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

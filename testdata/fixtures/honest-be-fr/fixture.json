@@ -1,0 +1,39 @@
+{
+  "url": "https://chocolats-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S2": "clear",
+    "S3": "clear/vat_verified"
+  },
+  "known_gap": "C: a French-language shop that says plainly it is Belgian is taken for a shop posing as French",
+  "mx": [
+    "chocolats-fixture.com"
+  ],
+  "routes": {
+    "https://chocolats-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://chocolats-fixture.com/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://chocolats-fixture.com/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://chocolats-fixture.com/livraison": {
+      "file": "livraison.html"
+    },
+    "https://chocolats-fixture.com/retours": {
+      "file": "retours.html"
+    },
+    "https://chocolats-fixture.com/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/chocolats-fixture.com": {
+      "file": "rdap.json"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/BE/vat/0123456789": {
+      "file": "vies.json"
+    }
+  }
+}

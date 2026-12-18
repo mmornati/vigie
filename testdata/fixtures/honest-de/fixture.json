@@ -1,0 +1,41 @@
+{
+  "url": "https://werkstatt-fixture.de/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S3": "clear/vat_verified",
+    "S13": "clear",
+    "S6": "clear",
+    "S1": "clear"
+  },
+  "known_gap": "C: the .de registry has no RDAP service, so the domain age is unknown",
+  "mx": [
+    "werkstatt-fixture.de"
+  ],
+  "routes": {
+    "https://werkstatt-fixture.de/": {
+      "file": "home.html"
+    },
+    "https://werkstatt-fixture.de/impressum": {
+      "file": "impressum.html"
+    },
+    "https://werkstatt-fixture.de/agb": {
+      "file": "agb.html"
+    },
+    "https://werkstatt-fixture.de/versand": {
+      "file": "versand.html"
+    },
+    "https://werkstatt-fixture.de/widerruf": {
+      "file": "widerruf.html"
+    },
+    "https://werkstatt-fixture.de/kontakt": {
+      "file": "kontakt.html"
+    },
+    "https://werkstatt-fixture.de/ueber-uns": {
+      "file": "ueber-uns.html"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/DE/vat/123456789": {
+      "file": "vies.json"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "url": "https://gadgets-fixture.store/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S3": "hit/vat_invalid",
+    "S11": "hit/young_multi_country_shop",
+    "S1": "hit/domain_age_lt_3m"
+  },
+  "mx": [
+    "gadgets-fixture.store"
+  ],
+  "routes": {
+    "https://gadgets-fixture.store/": {
+      "file": "home.html"
+    },
+    "https://gadgets-fixture.store/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://gadgets-fixture.store/retours": {
+      "file": "retours.html"
+    },
+    "https://gadgets-fixture.store/livraison": {
+      "file": "livraison.html"
+    },
+    "https://gadgets-fixture.store/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.radix.host/rdap/domain/gadgets-fixture.store": {
+      "file": "rdap.json"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/EE/vat/123456789": {
+      "file": "vies.json"
+    }
+  }
+}

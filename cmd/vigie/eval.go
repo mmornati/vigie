@@ -50,6 +50,10 @@ func evalCmd(args []string) int {
 		}
 	}
 	w.Flush()
+	explain(rules)
+	sum := eval.Summarise(rules)
+	fmt.Printf("\n%d fixtures. Risky shops flagged (red or orange): %d/%d. Honest shops shown red: %d/%d. Known gaps: %d.\n",
+		sum.Fixtures, sum.Flagged, sum.Risky, sum.HonestRed, sum.Honest, sum.Gaps)
 
 	if *withModels {
 		cfg, err := config.FromEnv()
@@ -98,20 +102,43 @@ func evalCmd(args []string) int {
 		}
 	}
 	if failed > 0 {
-		fmt.Fprintf(os.Stderr, "\n%d result(s) differ from the expected verdict\n", failed)
+		fmt.Fprintf(os.Stderr, "\n%d result(s) differ from what the fixtures expect\n", failed)
 		return 1
 	}
 	return 0
 }
 
 func outcome(r eval.Result) string {
-	switch {
-	case r.Err != nil:
+	if r.Err != nil {
 		return "error"
-	case r.OK():
+	}
+	switch r.Status() {
+	case eval.Pass:
 		return string(r.Report.Verdict)
+	case eval.Gap:
+		return string(r.Report.Verdict) + " (known gap)"
+	case eval.Fixed:
+		return string(r.Report.Verdict) + " (GAP CLOSED: remove known_gap)"
 	}
 	return string(r.Report.Verdict) + " (WRONG)"
+}
+
+// explain prints, under the table, what differs for each fixture that does
+// not get what it expects.
+func explain(results []eval.Result) {
+	for _, r := range results {
+		diff := r.Mismatches()
+		if len(diff) == 0 {
+			continue
+		}
+		fmt.Printf("\n%s (%s)\n", r.Fixture.Name, r.Status())
+		if r.Fixture.KnownGap != "" {
+			fmt.Printf("  gap: %s\n", r.Fixture.KnownGap)
+		}
+		for _, d := range diff {
+			fmt.Printf("  %s\n", d)
+		}
+	}
 }
 
 func figures(r eval.Result) string {

@@ -1,0 +1,34 @@
+{
+  "url": "https://hogar-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S9": "hit/ships_from_asia",
+    "S8": "hit/returns_impractical",
+    "S6": "hit/no_phone"
+  },
+  "known_gap": "C: the shipping origin and the returns to Asia are only recognised in French and English",
+  "mx": [
+    "hogar-fixture.com"
+  ],
+  "routes": {
+    "https://hogar-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://hogar-fixture.com/aviso-legal": {
+      "file": "aviso-legal.html"
+    },
+    "https://hogar-fixture.com/envios": {
+      "file": "envios.html"
+    },
+    "https://hogar-fixture.com/devoluciones": {
+      "file": "devoluciones.html"
+    },
+    "https://hogar-fixture.com/contacto": {
+      "file": "contacto.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/hogar-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

@@ -49,6 +49,8 @@ func run(args []string) int {
 		return checkCmd(args[1:])
 	case "eval":
 		return evalCmd(args[1:])
+	case "record":
+		return recordCmd(args[1:])
 	case "token":
 		return tokenCmd(args[1:])
 	case "healthcheck":
@@ -57,7 +59,7 @@ func run(args []string) int {
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|token add|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|token add|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }

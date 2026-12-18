@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmornati/vigie/internal/history"
 	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/legal"
 	"github.com/mmornati/vigie/internal/llm"
@@ -33,6 +34,11 @@ const (
 	// One request to one public register per check.
 	registryRequests = 1
 	registryBytes    = 256 << 10
+	// One request to each public archive, when the registry gives no usable
+	// date. A domain with many certificates has a long list: what does not
+	// fit is simply not read.
+	historyRequests = 1
+	historyBytes    = 1 << 20
 )
 
 // Cache stores finished reports by domain.
@@ -66,6 +72,9 @@ type Checker struct {
 	Mail *mailcheck.Checker
 	// MailProbes is true when Mail runs the SMTP dialogue.
 	MailProbes bool
+	// History asks the public archives when a domain was first seen, for
+	// the domains whose registry gives no date or a recent one.
+	History bool
 	// Networks is the known-network list; nil or empty is allowed.
 	Networks *networks.List
 	// Cache is optional.
@@ -206,6 +215,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		if rerr == nil {
 			ev.RDAP = &info
 		}
+		ev.History = c.history(ctx, ev.Domain, ev.RDAP, ev.Now)
 	}()
 	if herr == nil && home.Status == 200 {
 		wg.Add(1)
@@ -338,6 +348,26 @@ func (c *Checker) summarise(ctx context.Context, rep *Report) {
 	}
 }
 
+// history asks the public archives about a domain, and only when their
+// answer can change something: the registry gave no date (both archives are
+// asked), or a date under a year old (the Wayback Machine alone can tell a
+// name that was in use before).
+func (c *Checker) history(ctx context.Context, domain string, reg *rdap.Info, now time.Time) *history.Info {
+	if !c.History {
+		return nil
+	}
+	dated := reg != nil && !reg.Registered.IsZero()
+	if dated && now.Sub(reg.Registered) >= 365*24*time.Hour {
+		return nil
+	}
+	newGet := func() history.Getter { return c.NewSession(historyRequests, historyBytes).Get }
+	info, err := history.Lookup(ctx, newGet, domain, !dated)
+	if err != nil {
+		return nil
+	}
+	return &info
+}
+
 // company asks the public registers about the identifiers found on the site.
 // Only the identifier itself leaves the server, to a fixed official host.
 func (c *Checker) company(ctx context.Context, f legal.Facts) signals.CompanyEvidence {
@@ -349,9 +379,9 @@ func (c *Checker) company(ctx context.Context, f legal.Facts) signals.CompanyEvi
 			ev.French = &co
 		}
 	case len(f.VAT) > 0:
-		valid, err := registry.CheckVAT(ctx, c.NewSession(registryRequests, registryBytes).Get, f.VAT[0])
+		vat, err := registry.CheckVAT(ctx, c.NewSession(registryRequests, registryBytes).Get, f.VAT[0])
 		if err == nil {
-			ev.VATValid = &valid
+			ev.VATValid, ev.VATName = &vat.Valid, vat.Name
 		}
 	}
 	return ev

@@ -8,7 +8,6 @@
     "S13": "hit/no_legal_notice",
     "S1": "hit/domain_age_lt_3m"
   },
-  "known_gap": "C: the closing story and the return address on request are only recognised in French and English",
   "mx": [
     "moden-fixture.com"
   ],

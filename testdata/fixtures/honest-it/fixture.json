@@ -7,7 +7,6 @@
     "S13": "clear",
     "S1": "clear"
   },
-  "known_gap": "C: the .it registry has no RDAP service, so the domain age is unknown",
   "mx": [
     "ceramiche-fixture.it"
   ],
@@ -32,6 +31,12 @@
     },
     "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/IT/vat/12345678901": {
       "file": "vies.json"
+    },
+    "https://web.archive.org/cdx/search/cdx?fl=timestamp&limit=1&output=json&url=ceramiche-fixture.it": {
+      "file": "wayback.json"
+    },
+    "https://crt.sh/?output=json&q=ceramiche-fixture.it": {
+      "file": "crtsh.json"
     }
   }
 }

@@ -199,3 +199,38 @@ func TestContactEmailPrefersTheShopsOwnDomain(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestEuropeanNumbers(t *testing.T) {
+	f := Extract("Umsatzsteuer-ID: DE 123 456 789\nMomsnummer SE123456789001\nDIČ: CZ12345678\nCIF RO1234567\nALV-numero FI12345678")
+	want := []string{"DE123456789", "SE123456789001", "CZ12345678", "RO1234567", "FI12345678"}
+	if !reflect.DeepEqual(f.VAT, want) {
+		t.Errorf("VAT: got %v, want %v", f.VAT, want)
+	}
+	// A French VAT number carries the SIREN.
+	if f := Extract("TVA intracommunautaire : FR40 123456782"); !reflect.DeepEqual(f.SIREN, []string{"123456782"}) || f.Country != "FR" {
+		t.Errorf("French VAT: %+v", f)
+	}
+	if f := Extract("TVA : FR40 123456789"); len(f.SIREN) != 0 {
+		t.Errorf("a VAT number whose SIREN fails the checksum gives no SIREN: %+v", f)
+	}
+}
+
+func TestNationalPhoneNumbersNeedALabel(t *testing.T) {
+	for text, want := range map[string]string{
+		"Telefon: 0341 1234567":    "03411234567",
+		"Telefoon: 020 000 00 00":  "0200000000",
+		"Tel. 030/123 45 67":       "0301234567",
+		"Telefono: 0546 000000":    "0546000000",
+		"Phone: 01904 000000":      "01904000000",
+		"Téléphone : 02 000 00 00": "020000000",
+	} {
+		if f := Extract(text); len(f.Phones) != 1 || f.Phones[0] != want {
+			t.Errorf("%q: got %v, want %s", text, f.Phones, want)
+		}
+	}
+	for _, text := range []string{"Bestellnummer 0341 1234567", "IBAN 0200 0000 0000", "Tel: 012"} {
+		if f := Extract(text); len(f.Phones) != 0 {
+			t.Errorf("%q: read as a phone number: %v", text, f.Phones)
+		}
+	}
+}

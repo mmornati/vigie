@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmornati/vigie/internal/history"
 	"github.com/mmornati/vigie/internal/legal"
 	"github.com/mmornati/vigie/internal/networks"
 	"github.com/mmornati/vigie/internal/products"
@@ -43,6 +44,9 @@ type Evidence struct {
 	Snapshot *site.Snapshot
 	Legal    legal.Facts
 	RDAP     *rdap.Info
+	// History is what the public archives know about the domain; nil when
+	// they were not asked or did not answer.
+	History  *history.Info
 	Products *products.Stats
 	Company  CompanyEvidence
 	Mail     MailEvidence
@@ -106,23 +110,56 @@ func notApplicable(id, code string) Result {
 	return Result{ID: id, State: Clear, Code: code}
 }
 
-// DomainAge is S1: recently registered domains.
+// reregisteredGap is how long before its registration date a domain must
+// have been seen for that registration to be a second life.
+const reregisteredGap = 2 * 365 * 24 * time.Hour
+
+// DomainAge is S1: recently registered domains. The registry's own date is
+// used when there is one. Without it, the first sighting in the public
+// archives stands in: it proves an age, and proves youth only weakly.
 func DomainAge(ev Evidence) Result {
 	const id, weight = "S1", 30
 	if ev.RDAP == nil || ev.RDAP.Registered.IsZero() {
-		return unknown(id, weight, "domain_age_unknown")
+		return firstSeen(ev, id, weight)
 	}
 	months := monthsBetween(ev.RDAP.Registered, ev.Now)
 	params := map[string]any{"months": months}
+	penalty, code := 0, ""
 	switch {
 	case months < 3:
-		return hit(id, weight, 30, "domain_age_lt_3m", params)
+		penalty, code = 30, "domain_age_lt_3m"
 	case months < 6:
-		return hit(id, weight, 20, "domain_age_lt_6m", params)
+		penalty, code = 20, "domain_age_lt_6m"
 	case months < 12:
-		return hit(id, weight, 10, "domain_age_lt_12m", params)
+		penalty, code = 10, "domain_age_lt_12m"
+	default:
+		return clear(id, weight, "domain_age_ok")
 	}
-	return clear(id, weight, "domain_age_ok")
+	// A young registration of a name that was in use years earlier: an
+	// expired domain bought back, a favourite of shop networks.
+	if h := ev.History; h != nil && !h.FirstSeen().IsZero() && ev.RDAP.Registered.Sub(h.FirstSeen()) > reregisteredGap {
+		code = "domain_reregistered"
+	}
+	return hit(id, weight, penalty, code, params)
+}
+
+// firstSeen is S1 without a registration date.
+func firstSeen(ev Evidence, id string, weight int) Result {
+	h := ev.History
+	if h == nil || h.FirstSeen().IsZero() {
+		return unknown(id, weight, "domain_age_unknown")
+	}
+	months := monthsBetween(h.FirstSeen(), ev.Now)
+	switch {
+	case months >= 12:
+		return clear(id, weight, "domain_seen_over_a_year")
+	case months < 6 && h.Conclusive():
+		// Both archives answered and neither saw the site earlier. That is
+		// weaker than a registry date, so the penalty stays low and the
+		// finding is never a hard one.
+		return hit(id, weight, 10, "domain_first_seen_recently", map[string]any{"months": months})
+	}
+	return unknown(id, weight, "domain_age_unknown")
 }
 
 func monthsBetween(from, to time.Time) int {
@@ -152,20 +189,28 @@ func DeceptiveLocality(ev Evidence) Result {
 	if country == "" && ev.RDAP != nil && ev.RDAP.Registrant != nil {
 		country, source = ev.RDAP.Registrant.Country, "registrant"
 	}
-	switch country {
-	case "":
+	claims := ev.Snapshot != nil && reFrenchClaim.MatchString(ev.Snapshot.AllText(site.Home, site.About))
+	switch {
+	case country == "":
 		return unknown(id, weight, "entity_country_unknown")
-	case "FR":
+	case country == "FR":
 		return clear(id, weight, "entity_in_france")
+	case frenchSpeaking[country] && !claims && !strings.HasSuffix(ev.Domain, ".fr"):
+		// Writing in French is not a claim to be in France: a Belgian or
+		// Swiss shop that says where it is deceives nobody.
+		return clear(id, weight, "entity_in_french_speaking_country")
 	}
 	penalty := 15
-	claims := ev.Snapshot != nil && reFrenchClaim.MatchString(ev.Snapshot.AllText(site.Home, site.About))
 	if claims {
 		penalty = 20
 	}
 	return hit(id, weight, penalty, "french_presentation_foreign_entity",
 		map[string]any{"country": country, "source": source, "french_origin_claims": claims})
 }
+
+// frenchSpeaking are the countries, other than France, where a shop
+// naturally sells in French.
+var frenchSpeaking = map[string]bool{"BE": true, "CH": true, "LU": true, "CA": true, "MC": true}
 
 func frenchPresentation(ev Evidence) bool {
 	if strings.HasSuffix(ev.Domain, ".fr") {

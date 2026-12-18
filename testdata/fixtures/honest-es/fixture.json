@@ -7,7 +7,6 @@
     "S13": "clear",
     "S1": "clear"
   },
-  "known_gap": "C: the .es registry has no RDAP service, so the domain age is unknown",
   "mx": [
     "aceites-fixture.es"
   ],
@@ -32,6 +31,12 @@
     },
     "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/ES/vat/B12345678": {
       "file": "vies.json"
+    },
+    "https://web.archive.org/cdx/search/cdx?fl=timestamp&limit=1&output=json&url=aceites-fixture.es": {
+      "file": "wayback.json"
+    },
+    "https://crt.sh/?output=json&q=aceites-fixture.es": {
+      "file": "crtsh.json"
     }
   }
 }

@@ -85,36 +85,50 @@ func LookupSIREN(ctx context.Context, get Getter, siren string) (Company, error)
 
 var reVAT = regexp.MustCompile(`^([A-Z]{2})([0-9A-Z]{2,12})$`)
 
+// VAT is VIES's answer about one number.
+type VAT struct {
+	Valid bool
+	// Name is the holder's name as the member state publishes it, or ""
+	// when it does not (Germany and Spain never do).
+	Name string
+}
+
 // CheckVAT asks VIES whether an EU VAT number is valid. Member-state
 // outages are frequent and are reported as ErrUnavailable, never as invalid.
-func CheckVAT(ctx context.Context, get Getter, vat string) (bool, error) {
+func CheckVAT(ctx context.Context, get Getter, vat string) (VAT, error) {
 	m := reVAT.FindStringSubmatch(vat)
 	if m == nil {
-		return false, errors.New("registry: malformed VAT number")
+		return VAT{}, errors.New("registry: malformed VAT number")
 	}
 	resp, err := get(ctx, viesAPI+m[1]+"/vat/"+url.PathEscape(m[2]), "application/json")
 	if err != nil || resp.Status != 200 {
-		return false, ErrUnavailable
+		return VAT{}, ErrUnavailable
 	}
 	var doc struct {
 		IsValid   *bool  `json:"isValid"`
 		UserError string `json:"userError"`
+		Name      string `json:"name"`
 	}
 	if err := json.Unmarshal(resp.Body, &doc); err != nil || doc.IsValid == nil {
-		return false, ErrUnavailable
+		return VAT{}, ErrUnavailable
 	}
 	switch doc.UserError {
 	case "VALID", "INVALID", "":
-		return *doc.IsValid, nil
+		out := VAT{Valid: *doc.IsValid}
+		if name := strings.TrimSpace(doc.Name); *doc.IsValid && strings.Trim(name, "- ") != "" {
+			out.Name = name
+		}
+		return out, nil
 	}
 	// MS_UNAVAILABLE, TIMEOUT, SERVICE_UNAVAILABLE, MS_MAX_CONCURRENT_REQ, ...
-	return false, fmt.Errorf("%w: %s", ErrUnavailable, doc.UserError)
+	return VAT{}, fmt.Errorf("%w: %s", ErrUnavailable, doc.UserError)
 }
 
 // legalForms are dropped before comparing names.
 var legalForms = map[string]bool{
 	"sarl": true, "sas": true, "sasu": true, "eurl": true, "sa": true, "sci": true, "snc": true, "ei": true,
 	"bv": true, "nv": true, "gmbh": true, "ltd": true, "limited": true, "llc": true, "inc": true, "srl": true,
+	"spa": true, "srls": true, "slu": true, "ug": true, "ohg": true, "sprl": true, "bvba": true, "vof": true,
 	"societe": true, "the": true, "les": true, "des": true, "and": true, "company": true, "holding": true,
 }
 

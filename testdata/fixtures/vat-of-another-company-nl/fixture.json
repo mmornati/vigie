@@ -1,0 +1,35 @@
+{
+  "url": "https://tuin-fixture.nl/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S3": "hit/vat_name_mismatch",
+    "S6": "clear/phone_present"
+  },
+  "mx": [
+    "tuin-fixture.nl"
+  ],
+  "routes": {
+    "https://tuin-fixture.nl/": {
+      "file": "home.html"
+    },
+    "https://tuin-fixture.nl/colofon": {
+      "file": "colofon.html"
+    },
+    "https://tuin-fixture.nl/verzending": {
+      "file": "verzending.html"
+    },
+    "https://tuin-fixture.nl/retourneren": {
+      "file": "retourneren.html"
+    },
+    "https://tuin-fixture.nl/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.sidn.nl/domain/tuin-fixture.nl": {
+      "file": "rdap.json"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/NL/vat/987654321B01": {
+      "file": "vies.json"
+    }
+  }
+}

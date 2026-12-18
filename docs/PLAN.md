@@ -34,7 +34,8 @@ Reputation tools rated it "likely safe". Every red flag was detectable automatic
         ├─ shop pages: home, legal notice, CGV,        ├─ RDAP (IANA bootstrap → registry)
         │  returns, shipping, contact, sitemap         ├─ recherche-entreprises.api.gouv.fr
         ├─ product data (see S5 sources)               ├─ VIES (EU VAT)
-        └─ MX hosts for the SMTP probe                 └─ LLM provider (optional)
+        └─ MX hosts for the SMTP probe                 ├─ web.archive.org, crt.sh (domain age)
+                                                       └─ LLM provider (optional)
                                                                                   │
                                               SQLite (WAL): result cache, token hashes, counters
 ```
@@ -135,19 +136,40 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 
 | # | Signal | Source | Penalty | Notes |
 |---|---|---|---|---|
-| S1 | Domain registered < 3 / < 6 / < 12 months ago | RDAP `registration` event | 30 / 20 / 10 | Verified on `rdap.nic.fr`. Some registries publish no date (e.g. `.de`) → `unknown`. |
-| S2 | Shop presents as French (`.fr`, `lang=fr`, EUR, "marque française") but the legal entity or registrant is abroad | legal notice + RDAP | 15, +5 with explicit French-origin claims | A foreign EU seller is legal. The signal is the **mismatch between presentation and reality**, not the absence of a SIRET. |
+| S1 | Domain registered < 3 / < 6 / < 12 months ago | RDAP `registration` event, else the public archives | 30 / 20 / 10 | Verified on `rdap.nic.fr`. Some registries publish no date (`.de`, `.it`, `.es`, `.be`, `.eu`, `.ch`): see 3.2.1. |
+| S2 | Shop presents as French (`.fr`, `lang=fr`, EUR, "marque française") but the legal entity or registrant is abroad | legal notice + RDAP | 15, +5 with explicit French-origin claims | A foreign EU seller is legal. The signal is the **mismatch between presentation and reality**, not the absence of a SIRET. Writing in French is not a claim to be in France: off a `.fr`, a company in Belgium, Switzerland, Luxembourg, Canada or Monaco that claims no French origin is `clear`. |
 | S3 | Company identifier does not check out | registry APIs | see 3.3 | |
 | S4 | Registrant country or organisation ≠ legal-notice entity | RDAP + legal notice | 10 | Registrant is published for legal persons on `.fr`; redacted on most gTLDs → `unknown` there. |
 | S5 | ≥ 70 % of products discounted and median discount ≥ 40 % | product data, see 3.4 | 20 | Minimum sample 20 products, else `unknown`. |
 | S6 | No phone number anywhere | contact + legal pages | 5 | |
 | S7 | Contact e-mail cannot receive mail | DNS, optionally SMTP | 30 | Two levels, see 3.5. No contact e-mail at all: 10. The address checked is the one on the shop's own domain when there is one. |
-| S8 | Return address "sent by e-mail on request", returns to Asia, partial refunds only | returns policy / CGV | 15 | |
-| S9 | Ships from Asia, or no delivery time while promising fast delivery | CGV / shipping / FAQ | 10 | |
+| S8 | Return address "sent by e-mail on request", returns to Asia, partial refunds only | returns policy / CGV | 15 | Read in French, English, German, Italian, Spanish and Dutch, like S9, S10 and the history claim of S14. |
+| S9 | Ships from Asia (15), from outside the EU (10), customs duties on a domestic delivery (5) | CGV / shipping / FAQ | 15 | |
 | S10 | "Store closing / liquidation / fin de stock" storytelling | homepage, banners | 15 | |
 | S11 | Matches a known network | local list + fingerprints, see 3.6 | 25 hard / 5 soft | |
 | S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. |
 | S14 | Whole catalogue created in the last 90 days while the shop claims years of history | product `created_at` | 10 | New. Needs product data, else `unknown`. |
+
+#### 3.2.1 Domain age without a registry date
+
+When the registry gives no registration date, Vigie asks two public archives when the domain was
+first seen: the Internet Archive's Wayback Machine (oldest capture) and the Certificate
+Transparency logs through crt.sh (oldest certificate). Only the domain name is sent.
+
+- First seen **12 months ago or more** → `clear` (`domain_seen_over_a_year`). One archive is enough:
+  a sighting is a proof.
+- First seen **under 6 months ago, and both archives answered** → hit 10
+  (`domain_first_seen_recently`). An archive can miss a site, so this is weaker than a registry
+  date: the penalty stays low and it is never a hard finding.
+- Anything else → `unknown`.
+
+When the registry does give a date under a year old, the Wayback Machine alone is asked. A capture
+more than two years older than the registration means the name had a previous life: the reason
+becomes `domain_reregistered`, with the same penalty. Expired domains bought back are a favourite
+of shop networks, because the name keeps its reputation.
+
+A domain registered more than a year ago is never looked up. `VIGIE_HISTORY=off` turns both
+lookups off. crt.sh is often slow or unavailable; that only costs the "recent" finding.
 
 S12 (low Tranco rank as a penalty) is **removed**: nearly every small honest shop is outside the
 top million, so it does not discriminate. Tranco is used the other way round, see 3.7.
@@ -168,7 +190,10 @@ French entity (SIREN/SIRET found in the notice):
 
 Other EU entity: VAT number through the VIES REST API
 (`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{cc}/vat/{number}`, verified).
-`isValid: false` → hit 20. VIES member-state outages are common → `unknown`, never a hit.
+`isValid: false` → hit 20. Valid, but VIES names a holder that shares no word with the company
+named on the site → hit 20 (`vat_name_mismatch`); Germany and Spain publish no name. VIES
+member-state outages are common → `unknown`, never a hit. A French VAT number carries the SIREN:
+with no SIREN on the page, the one inside the VAT number is looked up in the French register.
 Dutch KVK numbers: format check only (the KVK API is paid); VAT is the usable check.
 
 Non-EU entity or no identifier: handled by S2 and S13.
@@ -247,7 +272,7 @@ persons, no raw e-mail addresses or phone numbers (hashes instead). Each entry c
 
 ### 3.7 Score and verdict
 
-- `score = max(0, 100 − Σ penalties)`.
+- `score = max(0, 100 − Σ penalties)`. Maximum possible penalty: 245.
 - `coverage = Σ weights of signals in state hit/clear ÷ Σ weights of all signals`.
 - A signal that has nothing to say about a shop carries **no weight**: S2 on a shop that does not
   present itself as French, S11 when no network list is configured. It neither lowers the coverage,

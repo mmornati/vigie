@@ -1,0 +1,12 @@
+[
+ {
+  "id": 1,
+  "not_before": "2016-03-01T00:00:00",
+  "common_name": "werkstatt-fixture.de"
+ },
+ {
+  "id": 2,
+  "not_before": "2025-11-02T00:00:00",
+  "common_name": "werkstatt-fixture.de"
+ }
+]

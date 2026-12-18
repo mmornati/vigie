@@ -50,7 +50,7 @@ func (f Facts) HasEntity() bool {
 
 var (
 	reFRID = regexp.MustCompile(`(?i)\b(?:siret|siren|r\.?c\.?s\.?|registre du commerce)\b[^0-9\n]{0,60}((?:\d[ .\x{00a0}\x{202f}]?){8,13}\d)`)
-	reVAT  = regexp.MustCompile(`\b(FR[0-9A-Z]{2} ?\d{9}|NL\d{9}B\d{2}|DE ?\d{9}|BE ?[01]\d{9}|LU ?\d{8}|IT ?\d{11}|ES[A-Z0-9]\d{7}[A-Z0-9]|IE\d{7}[A-Z]{1,2}|PL\d{10}|DK\d{8}|PT\d{9}|AT ?U\d{8}|EE\d{9}|LT\d{9,12}|BG\d{9,10}|CY\d{8}[A-Z])\b`)
+	reVAT  = regexp.MustCompile(`\b(FR[0-9A-Z]{2} ?\d{9}|NL\d{9}B\d{2}|DE ?\d{3} ?\d{3} ?\d{3}|BE ?[01]\d{9}|LU ?\d{8}|IT ?\d{11}|ES[A-Z0-9]\d{7}[A-Z0-9]|IE\d{7}[A-Z]{1,2}|PL\d{10}|DK\d{8}|PT\d{9}|AT ?U\d{8}|EE\d{9}|LT\d{9,12}|BG\d{9,10}|CY\d{8}[A-Z]|SE\d{12}|FI\d{8}|CZ\d{8,10}|RO\d{6,10}|HU\d{8}|EL\d{9}|SK\d{10}|SI\d{8}|HR\d{11}|LV\d{11}|MT\d{8})\b`)
 	reKVK  = regexp.MustCompile(`(?i)\b(?:kvk|k\.v\.k\.|kamer van koophandel|chamber of commerce|chambre de commerce)\b[^0-9\n]{0,80}(\d{8})\b`)
 	// Italian notices give the VAT number without its country prefix.
 	rePIVA = regexp.MustCompile(`(?i)\b(?:p\.? ?iva|partita iva)\b[^0-9\n]{0,40}(\d{11})\b`)
@@ -62,7 +62,10 @@ var (
 	// International numbers need + or 00; French national numbers are strict.
 	rePhone = regexp.MustCompile(`(?:\+|\b00)[1-9]\d{0,2}[ .\x{00a0}-]?(?:\(0\)[ .-]?)?\d(?:[ .\x{00a0}-]?\d){6,11}\b|\b0[1-9](?:[ .\x{00a0}-]?\d{2}){4}\b`)
 
-	rePlaceholder = regexp.MustCompile(`(?i)\[(?:insert|ins[ée]rer|votre|your|nom|adresse|company|soci[ée]t[ée]|num[ée]ro)[^\]\n]{0,40}\]|lorem ipsum|\{\{\s*shop\.|xxx+ ?xxx+|\b0{9}\b`)
+	// A national number is only read next to a word that announces a phone:
+	// outside France, bare digit groups are too easily something else.
+	reLabelledPhone = regexp.MustCompile(`(?i)(?:t[ée]l[ée]phone|telefon(?:nummer)?|telefoon(?:nummer)?|telefono|tel[ée]fono|phone|t[ée]l|tel|fon)\s*\.?\s*:?\s*(\(?0\d[\d ()./\x{00a0}-]{5,15}\d)`)
+	rePlaceholder   = regexp.MustCompile(`(?i)\[(?:insert|ins[ée]rer|votre|your|nom|adresse|company|soci[ée]t[ée]|num[ée]ro)[^\]\n]{0,40}\]|lorem ipsum|\{\{\s*shop\.|xxx+ ?xxx+|\b0{9}\b`)
 
 	// reCompany captures the name that follows a labelling phrase, up to the
 	// end of the line or the first separator.
@@ -211,8 +214,14 @@ func Extract(text string) Facts {
 			f.Emails = appendUnique(f.Emails, m)
 		}
 	}
-	for _, m := range rePhone.FindAllString(text, 20) {
-		f.Phones = appendUnique(f.Phones, digitsPlus(m))
+	f.addPhones(text)
+	// A French VAT number is a key and the company's SIREN.
+	if len(f.SIREN) == 0 {
+		for _, v := range f.VAT {
+			if len(v) == 13 && strings.HasPrefix(v, "FR") && ValidSIREN(v[4:]) {
+				f.SIREN = appendUnique(f.SIREN, v[4:])
+			}
+		}
 	}
 	f.Placeholder = rePlaceholder.MatchString(text)
 	f.CompanyName = companyName(text)
@@ -233,8 +242,17 @@ func (f *Facts) AddContacts(text string) {
 			f.Emails = appendUnique(f.Emails, m)
 		}
 	}
+	f.addPhones(text)
+}
+
+func (f *Facts) addPhones(text string) {
 	for _, m := range rePhone.FindAllString(text, 20) {
 		f.Phones = appendUnique(f.Phones, digitsPlus(m))
+	}
+	for _, m := range reLabelledPhone.FindAllStringSubmatch(text, 20) {
+		if d := digits(m[1]); len(d) >= 8 && len(d) <= 12 {
+			f.Phones = appendUnique(f.Phones, d)
+		}
 	}
 }
 

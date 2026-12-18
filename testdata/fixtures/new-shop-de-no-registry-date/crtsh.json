@@ -1,0 +1,12 @@
+[
+ {
+  "id": 1,
+  "not_before": "2026-10-20T00:00:00",
+  "common_name": "schuhe-fixture.de"
+ },
+ {
+  "id": 2,
+  "not_before": "2026-11-15T00:00:00",
+  "common_name": "schuhe-fixture.de"
+ }
+]

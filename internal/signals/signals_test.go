@@ -1,6 +1,7 @@
 package signals
 
 import (
+	"github.com/mmornati/vigie/internal/history"
 	"testing"
 	"time"
 
@@ -92,5 +93,70 @@ func TestDiscounts(t *testing.T) {
 		if r := Discounts(Evidence{Products: c.p}); r.State != c.state {
 			t.Errorf("%s: got %+v", c.name, r)
 		}
+	}
+}
+
+// Without a registry date, the first sighting in the public archives stands
+// in: it proves an age, and proves youth only when both archives agree.
+func TestDomainAgeFromTheArchives(t *testing.T) {
+	day := func(s string) time.Time { d, _ := time.Parse("2006-01-02", s); return d }
+	cases := []struct {
+		name    string
+		h       history.Info
+		state   State
+		code    string
+		penalty int
+	}{
+		{"archived years ago", history.Info{Archived: day("2012-01-01"), ArchiveAnswered: true}, Clear, "domain_seen_over_a_year", 0},
+		{"old certificate", history.Info{Certified: day("2020-01-01"), CertificatesAnswered: true, ArchiveAnswered: true}, Clear, "domain_seen_over_a_year", 0},
+		{"both recent", history.Info{Archived: day("2026-10-20"), ArchiveAnswered: true, Certified: day("2026-10-01"), CertificatesAnswered: true}, Hit, "domain_first_seen_recently", 10},
+		{"never archived, recent certificate", history.Info{ArchiveAnswered: true, Certified: day("2026-11-01"), CertificatesAnswered: true}, Hit, "domain_first_seen_recently", 10},
+		{"recent certificate alone proves nothing", history.Info{Certified: day("2026-11-01"), CertificatesAnswered: true}, Unknown, "domain_age_unknown", 0},
+		{"between six months and a year", history.Info{Archived: day("2026-03-01"), ArchiveAnswered: true, Certified: day("2026-03-02"), CertificatesAnswered: true}, Unknown, "domain_age_unknown", 0},
+		{"nothing seen", history.Info{ArchiveAnswered: true}, Unknown, "domain_age_unknown", 0},
+	}
+	for _, c := range cases {
+		h := c.h
+		r := DomainAge(Evidence{Now: now, History: &h})
+		if r.State != c.state || r.Code != c.code || r.Penalty != c.penalty {
+			t.Errorf("%s: got %s/%s/%d", c.name, r.State, r.Code, r.Penalty)
+		}
+	}
+}
+
+// A young registration of a name that was in use years earlier.
+func TestReregisteredDomain(t *testing.T) {
+	day := func(s string) time.Time { d, _ := time.Parse("2006-01-02", s); return d }
+	young := &rdap.Info{Registered: day("2026-08-18")}
+	seen := func(s string) *history.Info { return &history.Info{Archived: day(s), ArchiveAnswered: true} }
+	if r := DomainAge(Evidence{Now: now, RDAP: young, History: seen("2008-04-17")}); r.Code != "domain_reregistered" || r.Penalty != 20 {
+		t.Errorf("second life: %+v", r)
+	}
+	if r := DomainAge(Evidence{Now: now, RDAP: young, History: seen("2026-08-20")}); r.Code != "domain_age_lt_6m" {
+		t.Errorf("first life: %+v", r)
+	}
+	// The registry's date wins over the archives when the domain is old.
+	old := &rdap.Info{Registered: day("2015-01-01")}
+	if r := DomainAge(Evidence{Now: now, RDAP: old, History: seen("2005-01-01")}); r.Code != "domain_age_ok" {
+		t.Errorf("old registration: %+v", r)
+	}
+}
+
+// Writing in French is not a claim to be in France.
+func TestFrenchSpeakingCountries(t *testing.T) {
+	be := legal.Facts{Country: "BE"}
+	plain := snap("fr", "EUR", "Chocolatier artisan à Liège.")
+	if r := DeceptiveLocality(Evidence{Domain: "shop.com", Snapshot: plain, Legal: be}); r.State != Clear || r.Code != "entity_in_french_speaking_country" {
+		t.Errorf("Belgian shop in French: %+v", r)
+	}
+	claims := snap("fr", "EUR", "Marque française, fabriqué en France dans notre atelier parisien.")
+	if r := DeceptiveLocality(Evidence{Domain: "shop.com", Snapshot: claims, Legal: be}); r.State != Hit || r.Penalty != 20 {
+		t.Errorf("Belgian company claiming a French origin: %+v", r)
+	}
+	if r := DeceptiveLocality(Evidence{Domain: "shop.fr", Snapshot: plain, Legal: be}); r.State != Hit {
+		t.Errorf("Belgian company on a .fr: %+v", r)
+	}
+	if r := DeceptiveLocality(Evidence{Domain: "shop.com", Snapshot: plain, Legal: legal.Facts{Country: "NL"}}); r.State != Hit {
+		t.Errorf("Dutch company selling in French: %+v", r)
 	}
 }

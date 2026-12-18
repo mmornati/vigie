@@ -93,6 +93,7 @@ var messages = map[string]pair{
 	"known_network":            {"La boutique partage une empreinte avec un réseau connu ({matched_on}).", "The shop shares a fingerprint with a known network ({matched_on})."},
 	"young_multi_country_shop": {"Site récent déjà décliné en {languages} langues.", "Recent site already available in {languages} languages."},
 	"shares_with_flagged_shop": {"Partage un identifiant avec {shops} autre(s) boutique(s) que ce serveur a classée(s) à risque élevé.", "Shares an identifier with {shops} other shop(s) this server found at high risk."},
+	"number_on_flagged_shop":   {"Le numéro d'entreprise affiché figure aussi sur {shops} autre(s) boutique(s) que ce serveur a classée(s) à risque élevé : même exploitant, ou numéro emprunté.", "The company number shown also appears on {shops} other shop(s) this server found at high risk: the same operator, or a borrowed number."},
 	"no_known_network":         {"Aucun réseau connu ne correspond.", "No known network matches."},
 	"no_network_list":          {"Aucune liste de réseaux connus n'est configurée.", "No list of known networks is configured."},
 	// S13

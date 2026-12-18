@@ -84,25 +84,27 @@ func TestTrackersMatchAndEntryRoundTrips(t *testing.T) {
 	}
 }
 
-func TestStrongFingerprintsAreDigests(t *testing.T) {
+func TestDigestsSeparateWhatAShopHoldsFromWhatItClaims(t *testing.T) {
 	fp := Fingerprints{Company: "Example Trading B.V.", RegistrationNumbers: []string{"12345678", "12345678"}, EmailDomains: []string{"contact.example"},
-		MyShopify: "abc123-4d.myshopify.com", Trackers: []string{"meta:123456789012345"}}
-	strong := fp.Strong()
-	if len(strong) != 3 {
-		t.Fatalf("a number, a store and an account: got %d", len(strong))
+		MyShopify: "abc123-4d.myshopify.com", Trackers: []string{"meta:123456789012345"}, RegistrantHash: "abc"}
+	held, claimed := fp.Digests()
+	if len(held) != 3 || len(claimed) != 1 {
+		t.Fatalf("a holder, a store and an account; one number: got %d and %d", len(held), len(claimed))
 	}
-	for _, h := range strong {
+	for _, h := range append(held, claimed...) {
 		if len(h) != 64 || strings.Contains(h, "12345678") {
 			t.Errorf("not a digest: %q", h)
 		}
 	}
 	// A name or an e-mail domain alone ties nobody to anybody.
-	if got := (Fingerprints{Company: "Example Trading B.V.", EmailDomains: []string{"contact.example"}}).Strong(); len(got) != 0 {
-		t.Errorf("got %v", got)
+	if h, c := (Fingerprints{Company: "Example Trading B.V.", EmailDomains: []string{"contact.example"}}).Digests(); len(h)+len(c) != 0 {
+		t.Errorf("got %v %v", h, c)
 	}
 	// The same value under another kind is another fingerprint.
-	a, b := Fingerprints{MyShopify: "x"}.Strong(), Fingerprints{RegistrantHash: "x"}.Strong()
-	if a[0] == b[0] {
+	a, _ := Fingerprints{MyShopify: "x"}.Digests()
+	b, _ := Fingerprints{RegistrantHash: "x"}.Digests()
+	_, n := Fingerprints{RegistrationNumbers: []string{"x"}}.Digests()
+	if a[0] == b[0] || a[0] == n[0] {
 		t.Error("kinds collide")
 	}
 }

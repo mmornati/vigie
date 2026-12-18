@@ -282,13 +282,23 @@ Hard match (25): a fingerprint of the shop equals one in the operator's list
 
 `vigie fingerprint <url>` prints these for one shop, as a list entry to complete.
 
-**Learned match (15, never a hard finding).** The list ships empty, so S11 would never fire on a
-fresh install. A server therefore remembers the shops its own rules found at high risk: for each,
-the SHA-256 digests of its *strong* fingerprints (registration numbers, registrant hash, Shopify
-store, advertising accounts; a company name or an e-mail domain is shared too easily), under a
-digest of the host. No readable value is stored. A later shop that shares one of them with
-*another* remembered shop is a hit, `shares_with_flagged_shop`. It weighs less than a curated
-match because one operator may run a bad shop and a decent one. A shop is remembered for 180 days
+**Learned match (15 or 5, never a hard finding).** The list ships empty, so S11 would never fire
+on a fresh install. A server therefore remembers the shops its own rules found at high risk: for
+each, SHA-256 digests of its fingerprints, under a digest of the host. No readable value is
+stored. A later shop that shares one with *another* remembered shop is a hit:
+
+- **15**, `shares_with_flagged_shop`, for what a shop cannot simply borrow: the domain holder the
+  registry reports, the Shopify store behind the domain, the advertising accounts its pages
+  report to;
+- **5**, `number_on_flagged_shop`, for a company or VAT number. Fraudulent shops print the number
+  of a real, unrelated company: the shop that really owns it must not pay for that. It is told,
+  in words that name both explanations, and stays green if nothing else is wrong.
+
+A company name or an e-mail domain is shared too easily to be remembered at all. Both findings
+weigh less than a curated match, because one operator may run a bad shop and a decent one, and
+because this memory is fed by whatever the family checks: someone who wanted to harm a shop could
+publish a bad page copying its identifiers and wait for it to be checked. What that can cost the
+target is bounded by the figures above. A shop is remembered for 180 days
 after its last red verdict, and forgotten as soon as a check no longer finds it red. Only the
 rule-based verdict feeds the memory: a model never decides what the next shops are compared with.
 `VIGIE_LEARN_NETWORKS=off` turns it off. With neither a list nor anything remembered, S11 carries

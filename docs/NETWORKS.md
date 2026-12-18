@@ -6,14 +6,17 @@ sources.
 ## What the server learns by itself
 
 When a check ends at **high risk**, the server keeps digests (SHA-256) of what identifies the
-shop's operator: company and VAT numbers, the hashed domain holder, the Shopify store behind the
-domain, the advertising accounts its home page reports to. The next shop that shares one of them
-gets a 15-point finding, "shares an identifier with N other shops this server found at high risk".
+shop's operator. The next shop that shares one of them gets a finding:
+
+- 15 points for what a shop cannot simply borrow: the hashed domain holder, the Shopify store
+  behind the domain, the advertising accounts its home page reports to;
+- 5 points for a company or VAT number, because fraudulent shops print the number of real,
+  unrelated companies. The message says so: "the same operator, or a borrowed number".
 
 - Nothing readable is stored: neither the values nor the shop's name.
 - A shop is remembered for 180 days after its last red verdict, and forgotten as soon as a new
   check no longer finds it red.
-- The finding is never a hard one: an operator may run a bad shop and a decent one.
+- Neither finding is a hard one: an operator may run a bad shop and a decent one.
 - `VIGIE_LEARN_NETWORKS=off` turns it off.
 
 It needs no configuration, and it only knows the shops your family has checked.

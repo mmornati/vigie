@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mmornati/vigie/internal/networks"
 	"github.com/mmornati/vigie/internal/store"
 	"net"
 	"net/http"
@@ -573,8 +574,8 @@ func TestShopsOfAFlaggedOperatorAreRecognised(t *testing.T) {
 	if rep.Verdict != scoring.Red {
 		t.Fatalf("shell fixture: %s", rep.Verdict)
 	}
-	if len(rep.Fingerprints.Strong()) == 0 {
-		t.Fatal("the shell fixture has no strong fingerprint")
+	if held, _ := rep.Fingerprints.Digests(); len(held) == 0 {
+		t.Fatal("the shell fixture has no fingerprint of its own")
 	}
 	// Checked again, it does not recognise itself.
 	if s := byID(run(shellNL(), "boutique-fixture.fr"))["S11"]; s.Code == "shares_with_flagged_shop" {
@@ -676,5 +677,34 @@ func TestMemoryFollowsTheVerdictAndNeverBreaksACheck(t *testing.T) {
 	}
 	if s := byID(rep)["S11"]; s.Code != "no_network_list" {
 		t.Errorf("failing memory: %+v", s)
+	}
+}
+
+// Fraudulent shops print the number of a real company. The honest shop that
+// owns the number must not pay for it: it is told, and stays green.
+func TestABorrowedCompanyNumberCostsItsOwnerLittle(t *testing.T) {
+	mem, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mem.Close()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	_, claimed := networks.Fingerprints{RegistrationNumbers: []string{"123456782"}}.Digests()
+	if err := mem.Flag(context.Background(), "a-shop-found-red", claimed, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	c := newChecker(t, honestFR())
+	c.Memory = mem
+	c.Mail = &mailcheck.Checker{DNS: stubDNS{"atelier-fixture.fr": true}}
+	rep, err := c.Check(context.Background(), "https://atelier-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := byID(rep)["S11"]
+	if s.State != signals.Hit || s.Code != "number_on_flagged_shop" || s.Penalty != 5 {
+		t.Errorf("got %+v", s)
+	}
+	if rep.Verdict != scoring.Green || rep.Score != 95 {
+		t.Errorf("the owner of the number: %s, %d", rep.Verdict, rep.Score)
 	}
 }

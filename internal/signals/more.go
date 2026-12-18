@@ -320,6 +320,10 @@ func KnownNetwork(ev Evidence) Result {
 	// one.
 	if f := ev.Flagged; f != nil && f.Shops > 0 {
 		return hit(id, weight, 15, "shares_with_flagged_shop", map[string]any{"shops": f.Shops})
+	} else if f != nil && f.ByNumber > 0 {
+		// The same operator, or a number borrowed from this very company:
+		// worth saying, not worth much.
+		return hit(id, weight, 5, "number_on_flagged_shop", map[string]any{"shops": f.ByNumber})
 	}
 	// Soft heuristic: a young domain already translated for many countries.
 	young := ev.RDAP != nil && !ev.RDAP.Registered.IsZero() && monthsBetween(ev.RDAP.Registered, ev.Now) < 12

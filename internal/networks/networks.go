@@ -66,32 +66,37 @@ func (fp Fingerprints) Entry() Network {
 	return n
 }
 
-// Strong returns the fingerprints that only one operator can hold, each as
-// the SHA-256 of "kind:value": a company number, the domain holder, the
-// Shopify store behind the domain, an advertising account. A company name
-// or an e-mail domain is shared too easily to be one. The digests are what
-// a server remembers of a shop it found at high risk: it can recognise the
-// value again without keeping it.
-func (fp Fingerprints) Strong() []string {
-	seen := map[string]bool{}
-	add := func(kind string, values ...string) {
-		for _, v := range values {
-			if v = normalize(v); v != "" {
-				sum := sha256.Sum256([]byte(kind + ":" + v))
-				seen[hex.EncodeToString(sum[:])] = true
+// Digests returns what a server remembers of a shop it found at high risk:
+// the SHA-256 of each "kind:value", so that a value is recognised again
+// without being kept.
+//
+// held are the fingerprints a shop cannot simply borrow: the domain holder
+// the registry reports, the Shopify store behind the domain, the advertising
+// accounts its pages report to. claimed are the company numbers printed on
+// its pages: fraudulent shops print the number of a real, unrelated company,
+// so sharing one proves much less. A company name or an e-mail domain is
+// shared too easily to be remembered at all.
+func (fp Fingerprints) Digests() (held, claimed []string) {
+	digests := func(pairs ...[]string) []string {
+		seen := map[string]bool{}
+		for _, p := range pairs {
+			for _, v := range p[1:] {
+				if v = normalize(v); v != "" {
+					sum := sha256.Sum256([]byte(p[0] + ":" + v))
+					seen[hex.EncodeToString(sum[:])] = true
+				}
 			}
 		}
+		out := make([]string, 0, len(seen))
+		for h := range seen {
+			out = append(out, h)
+		}
+		sort.Strings(out)
+		return out
 	}
-	add("number", fp.RegistrationNumbers...)
-	add("registrant", fp.RegistrantHash)
-	add("myshopify", fp.MyShopify)
-	add("tracker", fp.Trackers...)
-	out := make([]string, 0, len(seen))
-	for h := range seen {
-		out = append(out, h)
-	}
-	sort.Strings(out)
-	return out
+	held = digests([]string{"registrant", fp.RegistrantHash}, []string{"myshopify", fp.MyShopify}, append([]string{"tracker"}, fp.Trackers...))
+	claimed = digests(append([]string{"number"}, fp.RegistrationNumbers...))
+	return held, claimed
 }
 
 // Parse loads a list document.

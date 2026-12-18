@@ -63,8 +63,12 @@ type Evidence struct {
 type FlaggedEvidence struct {
 	// Known is true when at least one other shop is remembered.
 	Known bool
-	// Shops is how many of them share a strong fingerprint with this one.
+	// Shops is how many of them share with this one a fingerprint that a
+	// shop cannot borrow: domain holder, Shopify store, advertising account.
 	Shops int
+	// ByNumber is how many of them print the same company number. A number
+	// is easily borrowed from an honest company: this proves much less.
+	ByNumber int
 }
 
 // ModelEvidence holds validated answers of the model layer. Each field can

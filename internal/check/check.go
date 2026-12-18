@@ -272,11 +272,14 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	if ev.Snapshot != nil {
 		rep.Platform = ev.Snapshot.Platform
 		rep.Fingerprints = signals.Fingerprints(ev)
-		strong = rep.Fingerprints.Strong()
+		held, claimed := rep.Fingerprints.Digests()
+		strong = append(append(strong, held...), claimed...)
 		if c.Memory != nil {
 			// A memory that fails is a memory that knows nothing.
-			if shops, known, err := c.Memory.Flagged(ctx, digest(host), strong, ev.Now); err == nil {
-				ev.Flagged = &signals.FlaggedEvidence{Known: known, Shops: shops}
+			shops, known, err := c.Memory.Flagged(ctx, digest(host), held, ev.Now)
+			byNumber, _, err2 := c.Memory.Flagged(ctx, digest(host), claimed, ev.Now)
+			if err == nil && err2 == nil {
+				ev.Flagged = &signals.FlaggedEvidence{Known: known, Shops: shops, ByNumber: byNumber}
 			}
 		}
 	}

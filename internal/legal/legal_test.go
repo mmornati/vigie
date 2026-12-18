@@ -234,3 +234,35 @@ func TestNationalPhoneNumbersNeedALabel(t *testing.T) {
 		}
 	}
 }
+
+func TestStructuredDataFillsWhatThePatternsMissed(t *testing.T) {
+	f := Extract("Papeterie Exemple est une boutique indépendante installée à Dijon.")
+	f.AddStructured([]string{
+		`not json`,
+		`{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"x","telephone":"+33 9 99 99 99 99"},
+		  {"@type":["Organization","Store"],"name":"Papeterie","legalName":"Papeterie Exemple SARL","telephone":"+33 1 99 00 12 31",
+		   "email":"mailto:Bonjour@papeterie.example","vatID":"FR40123456782","address":{"@type":"PostalAddress","addressCountry":"fr"}}]}`,
+		`[{"@type":"Product","name":"Carnet","email":"other@elsewhere.example"}]`,
+	})
+	want := Facts{CompanyName: "Papeterie Exemple SARL", Country: "FR", SIREN: []string{"123456782"}, VAT: []string{"FR40123456782"},
+		Emails: []string{"bonjour@papeterie.example"}, Phones: []string{"+33199001231"}}
+	if !reflect.DeepEqual(f, want) {
+		t.Errorf("got  %+v\nwant %+v", f, want)
+	}
+}
+
+func TestStructuredDataNeverOverridesTheNotice(t *testing.T) {
+	f := Extract("Le site est édité par la société Atelier Dupont SARL, siège social à Lyon, France.")
+	f.AddStructured([]string{`{"@type":"Organization","legalName":"Somebody Else Ltd","address":{"addressCountry":"HK"}}`})
+	if f.CompanyName != "Atelier Dupont SARL" || f.Country != "FR" {
+		t.Errorf("got %+v", f)
+	}
+	// A provider's name, an oversized value and a deep nesting are ignored.
+	var g Facts
+	deep := `{"@graph":[[[[[{"@type":"Organization","legalName":"Too Deep SAS"}]]]]]}`
+	g.AddStructured([]string{`{"@type":"Organization","legalName":"Shopify Inc.","telephone":"12"}`, deep,
+		`{"@type":"Organization","legalName":"` + strings.Repeat("x", 300) + `"}`})
+	if g.HasEntity() || len(g.Phones) != 0 {
+		t.Errorf("got %+v", g)
+	}
+}

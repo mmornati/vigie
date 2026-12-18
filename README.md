@@ -61,7 +61,7 @@ Thirteen signals. Each one ends as a hit, a clear or an unknown.
 | S9 | Shipping origin | Where do parcels really leave from? |
 | S10 | Closing story | "We are closing, everything must go", on a brand-new shop? |
 | S11 | Known networks | Traits shared by shop networks, plus your own list of known ones. |
-| S13 | Legal entity | Is the seller identified in the legal notice? |
+| S13 | Legal entity | Is the seller identified, and does a French shop state what the law requires? |
 | S14 | Catalogue age | A whole catalogue created recently, on a shop that claims years of history? |
 
 Plain code turns the signals into a score out of 100 and a verdict: **High risk**, **Caution**,

@@ -322,3 +322,37 @@ func TestVATHeldByAnotherCompany(t *testing.T) {
 	expect(t, "holder not published", CompanyID(Evidence{Legal: f, Company: CompanyEvidence{VATValid: &yes}}), Clear, "vat_verified", 0)
 	expect(t, "no name on the site", CompanyID(Evidence{Legal: legal.Facts{VAT: []string{"NL1"}}, Company: CompanyEvidence{VATValid: &yes, VATName: "Anything B.V."}}), Clear, "vat_verified", 0)
 }
+
+func TestMandatoryMentionsOnAFrenchShop(t *testing.T) {
+	named := legal.Facts{CompanyName: "Outlet Exemple SAS"}
+	thin := map[site.Kind]string{
+		site.Legal:   "Ce site est exploité par Outlet Exemple SAS. Le contenu du site est protégé par le droit d'auteur.",
+		site.Returns: "Vous pouvez nous retourner un article dans les quatorze jours suivant sa réception.",
+	}
+	r := NoLegalEntity(Evidence{Domain: "outlet.example.fr", Snapshot: pages(thin), Legal: named})
+	expect(t, "nothing the law requires", r, Hit, "legal_mentions_missing", 10)
+	if got, _ := r.Params["missing"].([]string); len(got) != 4 {
+		t.Errorf("missing = %v", r.Params["missing"])
+	}
+
+	// Two of the four are there: honest small shops forget as much.
+	some := map[site.Kind]string{
+		site.Legal: "Ce site est exploité par Outlet Exemple SAS, RCS Lyon 123 456 782. Hébergeur : Exemple Hosting SAS.",
+	}
+	expect(t, "half of them", NoLegalEntity(Evidence{Domain: "outlet.example.fr", Snapshot: pages(some), Legal: named}), Clear, "legal_entity_named", 0)
+
+	// The question is asked of a French presentation only, and in French.
+	expect(t, "a .com in English", NoLegalEntity(Evidence{Domain: "outlet.example.com",
+		Snapshot: pages(map[site.Kind]string{site.Legal: "This website is operated by Outlet Example Ltd and the content of the site is protected."}), Legal: named}),
+		Clear, "legal_entity_named", 0)
+	expect(t, "a .fr written in English", NoLegalEntity(Evidence{Domain: "outlet.example.fr",
+		Snapshot: pages(map[site.Kind]string{site.Legal: "This website is operated by Outlet Example Ltd and the content of the site is protected by the law."}), Legal: named}),
+		Clear, "legal_entity_named", 0)
+	// A number found on the page stands for the registration statement.
+	withNumber := named
+	withNumber.SIREN = []string{"123456782"}
+	r = NoLegalEntity(Evidence{Domain: "outlet.example.fr", Snapshot: pages(thin), Legal: withNumber})
+	if got, _ := r.Params["missing"].([]string); len(got) != 3 || got[0] != "host" {
+		t.Errorf("missing = %v", r.Params["missing"])
+	}
+}

@@ -1,0 +1,37 @@
+{
+  "url": "https://outlet-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S5": "hit/most_products_discounted",
+    "S13": "hit/legal_mentions_missing",
+    "S6": "hit/no_phone",
+    "S14": "unknown"
+  },
+  "mx": [
+    "outlet-fixture.fr"
+  ],
+  "routes": {
+    "https://outlet-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://outlet-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://outlet-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://outlet-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://outlet-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.nic.fr/domain/outlet-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://outlet-fixture.fr/promotions": {
+      "file": "listing.html"
+    }
+  }
+}

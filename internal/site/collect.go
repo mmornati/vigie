@@ -51,6 +51,11 @@ type Snapshot struct {
 	Hreflangs []string
 	Shopify   Shopify
 	Pages     map[Kind]*Page
+	// JSONLD are the schema.org blocks of the pages read, home page first.
+	JSONLD []string
+	// Catalogue is the address of a page that lists products, when the home
+	// page links to one.
+	Catalogue string
 }
 
 // Text returns the text of a page kind, or "".
@@ -138,7 +143,9 @@ func Collect(ctx context.Context, get Getter, domain string, home *netguard.Resp
 		// contact details usually live there.
 		Pages: map[Kind]*Page{Home: {Kind: Home, URL: home.URL.String(), Text: doc.Full, Truncated: home.Truncated}},
 	}
+	snap.JSONLD = append(snap.JSONLD, doc.JSONLD...)
 	detectPlatform(snap, home)
+	snap.Catalogue = catalogue(home.URL, domain, doc.Links)
 
 	targets := discover(home.URL, domain, doc.Links)
 	if snap.Platform == "shopify" {
@@ -168,11 +175,34 @@ func Collect(ctx context.Context, get Getter, domain string, home *netguard.Resp
 			}
 			mu.Lock()
 			snap.Pages[kind] = &Page{Kind: kind, URL: resp.URL.String(), Text: d.Text, Truncated: resp.Truncated}
+			if (kind == Legal || kind == Contact || kind == About) && len(snap.JSONLD) < 3*maxJSONLDBlocks {
+				snap.JSONLD = append(snap.JSONLD, d.JSONLD...)
+			}
 			mu.Unlock()
 		}(kind, u)
 	}
 	wg.Wait()
 	return snap
+}
+
+var reCatalogue = regexp.MustCompile(`(?i)^/(?:[a-z]{2}/)?(?:collections(?:/all)?|shop|boutique|catalogue|catalog|products|produits|tous-les-produits|all-products|promotions?|soldes|sale|nouveaut[ée]s|new|angebote|prodotti|productos|producten)/?$`)
+
+// catalogue returns the first same-domain link of the home page that leads
+// to a list of products, or "".
+func catalogue(base *url.URL, domain string, links []Link) string {
+	for _, l := range links {
+		u, err := base.Parse(l.Href)
+		if err != nil {
+			continue
+		}
+		target, err := netguard.ParseTarget(u.String())
+		if err != nil || target.Domain != domain || !reCatalogue.MatchString(target.URL.Path) {
+			continue
+		}
+		target.URL.RawQuery, target.URL.Fragment = "", ""
+		return target.URL.String()
+	}
+	return ""
 }
 
 // discover picks at most one same-domain URL per page kind: the first

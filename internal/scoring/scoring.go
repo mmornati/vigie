@@ -106,7 +106,7 @@ func isStrong(r signals.Result) bool {
 	case "S11":
 		return r.Penalty >= 25 // hard match only
 	case "S13":
-		return true
+		return r.Penalty >= 25 // nobody named; an incomplete notice is not
 	}
 	return false
 }

@@ -55,7 +55,7 @@ asked.
 |---|---|
 | `VIGIE_DECIDE_PROVIDER` | `none`, `systemone`, `anthropic` or `openai` |
 | `VIGIE_EXTRACT_PROVIDER` | `none`, `anthropic` or `openai` |
-| `VIGIE_<ROLE>_MODEL` | model ID as the host names it; default `claude-opus-5-5` for `anthropic` |
+| `VIGIE_<ROLE>_MODEL` | model ID as the host names it; default `claude-haiku-5-5` for `anthropic` |
 | `VIGIE_<ROLE>_BASE_URL` | provider address; required except for `anthropic` |
 | `VIGIE_<ROLE>_API_KEY` | provider key; may be empty for a local server |
 | `VIGIE_DECIDE_THRESHOLD` | minimum probability for a decision-model answer, default `0.85` |

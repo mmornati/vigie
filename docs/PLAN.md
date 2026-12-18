@@ -141,12 +141,12 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 | S4 | Registrant country or organisation ≠ legal-notice entity | RDAP + legal notice | 10 | Registrant is published for legal persons on `.fr`; redacted on most gTLDs → `unknown` there. |
 | S5 | ≥ 70 % of products discounted and median discount ≥ 40 % | product data, see 3.4 | 20 | Minimum sample 20 products, else `unknown`. |
 | S6 | No phone number anywhere | contact + legal pages | 5 | |
-| S7 | Contact e-mail cannot receive mail | DNS, optionally SMTP | 30 | Two levels, see 3.5. No contact e-mail at all: 10. |
+| S7 | Contact e-mail cannot receive mail | DNS, optionally SMTP | 30 | Two levels, see 3.5. No contact e-mail at all: 10. The address checked is the one on the shop's own domain when there is one. |
 | S8 | Return address "sent by e-mail on request", returns to Asia, partial refunds only | returns policy / CGV | 15 | |
 | S9 | Ships from Asia, or no delivery time while promising fast delivery | CGV / shipping / FAQ | 10 | |
 | S10 | "Store closing / liquidation / fin de stock" storytelling | homepage, banners | 15 | |
 | S11 | Matches a known network | local list + fingerprints, see 3.6 | 25 hard / 5 soft | |
-| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. |
+| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. |
 | S14 | Whole catalogue created in the last 90 days while the shop claims years of history | product `created_at` | 10 | New. Needs product data, else `unknown`. |
 
 S12 (low Tranco rank as a penalty) is **removed**: nearly every small honest shop is outside the
@@ -247,20 +247,32 @@ persons, no raw e-mail addresses or phone numbers (hashes instead). Each entry c
 
 ### 3.7 Score and verdict
 
-- `score = max(0, 100 − Σ penalties)`. Maximum possible penalty: 240.
+- `score = max(0, 100 − Σ penalties)`.
 - `coverage = Σ weights of signals in state hit/clear ÷ Σ weights of all signals`.
+- A signal that has nothing to say about a shop carries **no weight**: S2 on a shop that does not
+  present itself as French, S11 when no network list is configured. It neither lowers the coverage,
+  as an unknown would, nor counts as something that was checked and found fine.
+- In a language the patterns of S8, S9 and S10 do not know, finding nothing is `unknown`
+  (`language_not_supported`), never `clear`. The language is read from the text itself, and from
+  the page's declared language when the text is too short to tell.
+
+A **hard finding** is a hit of S1 under 6 months, S2 with a claim of French origin, S3 (20 or
+more), S7 (30), S11 on a list match, or S13.
 
 Verdict, first matching rule wins:
 
-1. **Established**: domain older than 5 years **and** Tranco rank ≤ 100 000 → `established`
-   (shown green, with the marketplace caveat). Tranco list bundled and refreshed monthly.
-   Protects against rating amazon.fr or fnac.com as "70 % discounted".
-2. **Red** if `score < 40`, **or** at least two strong signals hit. Strong signals: S1 under
-   6 months, S3, S7, S11 hard, S13.
-3. **Unknown** (grey, "could not analyse this site") if `coverage < 0.5` or the site could not
+1. **Red** if at least two hard findings hit. Hard evidence wins over reputation.
+2. **Established**: domain older than 5 years **and** Tranco rank ≤ 100 000 → `established`
+   (shown green, with the marketplace caveat). Protects against rating a large retailer as
+   "70 % discounted".
+3. **Red** if `score ≤ 40`.
+4. **Unknown** (grey, "could not analyse this site") if `coverage < 0.5` or the site could not
    be fetched at all.
-4. **Orange** if `score` is 40–69.
-5. **Green** if `score ≥ 70`.
+5. **Orange** if `score` is 41–69, **or** one hard finding hit. A domain a few weeks old or a
+   company that has ceased trading is never green, whatever the total.
+6. **Unknown** if `coverage < 0.6`: nothing wrong was found, in too little of what could be
+   checked.
+7. **Green** otherwise.
 
 A green verdict always shows the list of `unknown` signals: "nothing found" and "nothing
 checked" must not look the same.
@@ -380,7 +392,7 @@ Configuration (`<ROLE>` is `DECIDE` or `EXTRACT`):
 |---|---|
 | `VIGIE_DECIDE_PROVIDER` | `none` (default), `systemone`, `anthropic`, `openai` |
 | `VIGIE_EXTRACT_PROVIDER` | `none` (default), `anthropic`, `openai` |
-| `VIGIE_<ROLE>_MODEL` | model ID, passed to the host unchanged. Default `claude-opus-5-5` for `anthropic`. Required for `openai` and `systemone`, because the ID depends on the host (`jev-1.14.0` at Typesafe, `typesafe/jev-1.14` at OpenRouter). Pin a version; do not use a `latest` alias. |
+| `VIGIE_<ROLE>_MODEL` | model ID, passed to the host unchanged. Default `claude-haiku-5-5` for `anthropic`. Required for `openai` and `systemone`, because the ID depends on the host (`jev-1.14.0` at Typesafe, `typesafe/jev-1.14` at OpenRouter). Pin a version; do not use a `latest` alias. |
 | `VIGIE_<ROLE>_API_KEY` | provider key (may be empty for a local server) |
 | `VIGIE_<ROLE>_BASE_URL` | host to call. Required for `openai` (e.g. `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`, `http://ollama:11434/v1`) and for `systemone` (`https://api.typesafe.ai` or `https://openrouter.ai/api`; the adapter appends `/v1/systemone`). Optional for `anthropic`. Must be `https` unless the host is private or loopback. |
 | `VIGIE_DECIDE_THRESHOLD` | minimum probability for a Decide answer to count, default 0.85 |
@@ -439,8 +451,9 @@ Anthropic adapter specifics:
   status (429, 5xx, other); the SDK already retries, no custom retry loop.
 - Exact SDK calls are to be taken from the SDK documentation when M5 is written, not from
   memory: both SDKs change often.
-- The model is the operator's choice: a smaller model such as `claude-haiku-5-5` costs far
-  less per check and can be set in `VIGIE_<ROLE>_MODEL`.
+- The model is the operator's choice. The default is the small `claude-haiku-5-5`: the questions
+  are narrow and it costs far less per check. A larger model can be set in `VIGIE_<ROLE>_MODEL`
+  for messy or contradictory pages.
 
 OpenAI-compatible adapter specifics:
 

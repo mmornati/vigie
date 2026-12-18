@@ -5,7 +5,6 @@
   "signals": {
     "S3": "hit/company_name_mismatch"
   },
-  "known_gap": "B: one hard finding alone still leaves the shop green",
   "mx": [
     "lunettes-fixture.fr"
   ],

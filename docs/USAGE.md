@@ -50,9 +50,9 @@ The full contract is in [API](API.md).
 | Verdict | Meaning |
 |---|---|
 | **High risk** (red) | Several strong signals, or a very low score. Do not pay before you have checked by yourself. |
-| **Caution** (orange) | Some signals. Read the reasons. |
+| **Caution** (orange) | Some signals, or a single serious one: a domain a few months old or a company that has ceased trading is never shown green. Read the reasons. |
 | **No worrying signal** (green) | Nothing found, and enough could be checked. Not a guarantee. |
-| **Could not analyse** | Too little could be checked to say anything. Never shown as green. |
+| **Could not analyse** | Too little could be checked to say anything, for instance on a site in a language Vigie cannot read yet. Never shown as green. |
 | **Established site** | A long-standing, well-known site: the signals for young shops do not apply. |
 
 Each reason is a sentence written by Vigie from its own findings. Text taken from the shop is never shown as

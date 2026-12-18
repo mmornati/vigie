@@ -104,11 +104,75 @@ var countries = []struct {
 // maxInput bounds the text handed to the patterns.
 const maxInput = 400_000
 
+var (
+	// reProvider introduces a company that serves the shop and is not the
+	// seller: its host, its payment provider, its web agency.
+	reProvider = regexp.MustCompile(`(?i)h[ée]berg(?:eur|ement|[ée])|\bhosting\b|\bhosted (?:by|on)\b|\bhost(?:ed|er)?\s*:|\bwebhost|\bgehost\b|\bhostingprovider\b|\bospitato\b|\bhosting provider\b|\balojad[oa]\b|\balojamiento\b|\bgehostet\b|\bhoster\b|prestataire (?:de paiement|technique)|payment (?:provider|processor|service)|paiements? (?:sont )?(?:trait[ée]s|s[ée]curis[ée]s) par|zahlungsdienstleister|r[ée]alisation du site|site r[ée]alis[ée] par|conception (?:du site|et r[ée]alisation)|web ?design(?:ed)? by|powered by`)
+	// reSeller introduces the seller. Found after a provider on the same
+	// line, it ends what is said about the provider.
+	reSeller = regexp.MustCompile(`(?i)[ée]dit(?:[ée]|eur|rice)|exploit[ée]|propri[ée]taire|raison sociale|d[ée]nomination sociale|si[èe]ge social|directeur de la publication|directrice de la publication|\bpublisher\b|operated by|company name|registered office|verantwortlich|angaben gem[äa][ßs]|bedrijfsnaam|ragione sociale|raz[óo]n social`)
+)
+
+// knownProviders are companies whose name in a legal notice never names the
+// seller: hosts, shop platforms, payment and delivery services. A name is
+// matched on whole words, lower case.
+var knownProviders = []string{
+	"shopify", "ovh", "ovhcloud", "o2switch", "ionos", "godaddy", "gandi", "hostinger", "automattic",
+	"wordpress", "woocommerce", "prestashop", "wix", "wix.com", "squarespace", "webflow", "jimdo", "bigcommerce",
+	"cloudflare", "amazon web services", "aws", "google", "microsoft", "meta platforms", "facebook",
+	"paypal", "stripe", "klarna", "mollie", "adyen", "sumup", "payplug",
+	"infomaniak", "scaleway", "planethoster", "vercel", "netlify", "strato", "hetzner",
+	"kinsta", "siteground", "bluehost", "namecheap", "digitalocean", "trustpilot", "sendcloud", "colissimo",
+	"mondial relay", "mailchimp", "klaviyo", "brevo", "sendinblue",
+}
+
+var reWord = regexp.MustCompile(`[\p{L}\p{N}.]+`)
+
+// isProvider reports whether name is one of the known service providers.
+func isProvider(name string) bool {
+	words := reWord.FindAllString(strings.ToLower(name), -1)
+	joined := " " + strings.Join(words, " ") + " "
+	for _, p := range knownProviders {
+		if strings.Contains(joined, " "+p+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// withoutProviders removes from text what is said about the shop's service
+// providers: on each line, everything from the word that introduces one, up
+// to the end of the line or to a word that introduces the seller again. A
+// host's company number, e-mail address or country must not be taken for
+// the seller's.
+func withoutProviders(text string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(text, "\n") {
+		for {
+			loc := reProvider.FindStringIndex(line)
+			if loc == nil {
+				b.WriteString(line)
+				break
+			}
+			b.WriteString(line[:loc[0]])
+			rest := line[loc[1]:]
+			back := reSeller.FindStringIndex(rest)
+			if back == nil {
+				break
+			}
+			line = rest[back[0]:]
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
 // Extract runs every pattern over text.
 func Extract(text string) Facts {
 	if len(text) > maxInput {
 		text = text[:maxInput]
 	}
+	text = withoutProviders(text)
 	var f Facts
 
 	for _, m := range reFRID.FindAllStringSubmatch(text, 20) {
@@ -135,8 +199,11 @@ func Extract(text string) Facts {
 	for _, m := range reOtherID.FindAllString(text, 20) {
 		f.OtherIDs = appendUnique(f.OtherIDs, strings.Join(strings.Fields(m), " "))
 	}
-	if m := reLegalForm.FindStringSubmatch(text); m != nil {
-		f.EntityHint = strings.TrimSpace(m[1]) + " " + m[2]
+	for _, m := range reLegalForm.FindAllStringSubmatch(text, 20) {
+		if name := strings.TrimSpace(m[1]); !isProvider(name) {
+			f.EntityHint = name + " " + m[2]
+			break
+		}
 	}
 	for _, m := range reEmail.FindAllString(text, 50) {
 		m = strings.ToLower(m)
@@ -160,6 +227,7 @@ func (f *Facts) AddContacts(text string) {
 	if len(text) > maxInput {
 		text = text[:maxInput]
 	}
+	text = withoutProviders(text)
 	for _, m := range reEmail.FindAllString(text, 50) {
 		if m = strings.ToLower(m); !ignoredEmail(m) {
 			f.Emails = appendUnique(f.Emails, m)
@@ -179,7 +247,7 @@ func companyName(text string) string {
 				name = strings.TrimSpace(name[:i])
 			}
 		}
-		if n := len([]rune(name)); n >= 2 && n <= 80 && !strings.Contains(name, "@") {
+		if n := len([]rune(name)); n >= 2 && n <= 80 && !strings.Contains(name, "@") && !isProvider(name) {
 			return name
 		}
 	}
@@ -267,6 +335,22 @@ func digitsPlus(s string) string {
 		return "+" + d
 	}
 	return d
+}
+
+// ContactEmail picks the address that best stands for the shop: one on the
+// shop's own domain, else the first one found. It returns "" when there is
+// none.
+func (f Facts) ContactEmail(shopDomain string) string {
+	shopDomain = strings.ToLower(shopDomain)
+	for _, e := range f.Emails {
+		if d := e[strings.LastIndexByte(e, '@')+1:]; shopDomain != "" && (d == shopDomain || strings.HasSuffix(d, "."+shopDomain)) {
+			return e
+		}
+	}
+	if len(f.Emails) > 0 {
+		return f.Emails[0]
+	}
+	return ""
 }
 
 func ignoredEmail(e string) bool {

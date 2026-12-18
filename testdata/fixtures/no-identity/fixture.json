@@ -1,0 +1,31 @@
+{
+  "url": "https://deco-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S13": "hit/no_legal_notice",
+    "S6": "hit/no_phone",
+    "S1": "hit/domain_age_lt_12m",
+    "S7": "clear"
+  },
+  "mx": [
+    "gmail.com"
+  ],
+  "routes": {
+    "https://deco-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://deco-fixture.com/livraison": {
+      "file": "livraison.html"
+    },
+    "https://deco-fixture.com/retours": {
+      "file": "retours.html"
+    },
+    "https://deco-fixture.com/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/deco-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

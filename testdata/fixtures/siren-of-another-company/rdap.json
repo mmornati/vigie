@@ -1,0 +1,37 @@
+{
+ "objectClassName": "domain",
+ "ldhName": "lunettes-fixture.fr",
+ "status": [
+  "active"
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "2018-01-15T09:00:00Z"
+  }
+ ],
+ "entities": [
+  {
+   "roles": [
+    "registrar"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Example Registrar SAS"
+     ]
+    ]
+   ]
+  }
+ ]
+}

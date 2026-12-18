@@ -1,0 +1,46 @@
+{
+  "url": "https://epicerie-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S1": "clear",
+    "S3": "clear/company_verified",
+    "S5": "clear/discounts_ok",
+    "S13": "clear"
+  },
+  "mx": [
+    "epicerie-fixture.fr"
+  ],
+  "routes": {
+    "https://epicerie-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://epicerie-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://epicerie-fixture.fr/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://epicerie-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://epicerie-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://epicerie-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://epicerie-fixture.fr/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.nic.fr/domain/epicerie-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=900000019": {
+      "file": "registre.json"
+    },
+    "https://epicerie-fixture.fr/wp-json/wc/store/v1/products?per_page=100": {
+      "file": "products.json"
+    }
+  }
+}

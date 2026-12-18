@@ -1,0 +1,37 @@
+{
+  "url": "https://aceites-fixture.es/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S3": "clear/vat_verified",
+    "S13": "clear",
+    "S1": "clear"
+  },
+  "known_gap": "C: the .es registry has no RDAP service, so the domain age is unknown",
+  "mx": [
+    "aceites-fixture.es"
+  ],
+  "routes": {
+    "https://aceites-fixture.es/": {
+      "file": "home.html"
+    },
+    "https://aceites-fixture.es/aviso-legal": {
+      "file": "aviso-legal.html"
+    },
+    "https://aceites-fixture.es/condiciones-generales": {
+      "file": "condiciones-generales.html"
+    },
+    "https://aceites-fixture.es/envios": {
+      "file": "envios.html"
+    },
+    "https://aceites-fixture.es/devoluciones": {
+      "file": "devoluciones.html"
+    },
+    "https://aceites-fixture.es/contacto": {
+      "file": "contacto.html"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/ES/vat/B12345678": {
+      "file": "vies.json"
+    }
+  }
+}

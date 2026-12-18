@@ -1,0 +1,48 @@
+{
+  "url": "https://bougies-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S2": "clear/entity_in_france",
+    "S5": "clear",
+    "S14": "clear/catalogue_age_ok"
+  },
+  "mx": [
+    "bougies-fixture.com"
+  ],
+  "routes": {
+    "https://bougies-fixture.com/": {
+      "file": "home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://bougies-fixture.com/pages/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://bougies-fixture.com/pages/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://bougies-fixture.com/pages/livraison": {
+      "file": "livraison.html"
+    },
+    "https://bougies-fixture.com/pages/retours": {
+      "file": "retours.html"
+    },
+    "https://bougies-fixture.com/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://bougies-fixture.com/pages/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/bougies-fixture.com": {
+      "file": "rdap.json"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=900000027": {
+      "file": "registre.json"
+    },
+    "https://bougies-fixture.com/products.json?limit=100": {
+      "file": "products.json"
+    }
+  }
+}

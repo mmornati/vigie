@@ -1,0 +1,33 @@
+{
+  "url": "https://sacs-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S3": "hit/siret_invalid_checksum",
+    "S7": "hit/email_domain_no_mail"
+  },
+  "mx": [],
+  "routes": {
+    "https://sacs-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://sacs-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://sacs-fixture.fr/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://sacs-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://sacs-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://sacs-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.nic.fr/domain/sacs-fixture.fr": {
+      "file": "rdap.json"
+    }
+  }
+}

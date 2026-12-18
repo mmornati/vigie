@@ -271,10 +271,32 @@ product data is reachable → red through rule 2.
 
 ### 3.8 Calibration
 
-Fixture set of saved pages: ~20 shops reported as scams + ~20 honest small French shops,
-including hard negatives (a legitimate shop opened 2 months ago; a Belgian company selling on
-a `.fr`; a real outlet with heavy discounts). Targets in section 7 (M2). Fixtures are scrubbed
-of personal data — RDAP answers contain registrant names, e-mails and phone numbers.
+`testdata/fixtures/` holds saved shops, one directory each: the pages, the registry answers and a
+`fixture.json` that says what the shop must get. `vigie eval` replays them offline. The set covers
+honest shops in several countries and on several platforms, hard negatives (a legitimate shop
+opened two months ago, a Belgian company selling in French, a storefront drawn by scripts) and the
+scam patterns Vigie exists for. Every fixture is invented: no real shop, company or person.
+
+A fixture expects a verdict and, signal by signal, a state and a reason:
+
+```json
+{ "expect": "red", "signals": { "S1": "hit/domain_age_lt_6m", "S13": "hit", "S5": "clear" } }
+```
+
+Signals left out are not compared. Expecting the signals and not only the verdict is what makes a
+regression visible on a shop that is red for five reasons at once.
+
+A fixture that describes a weakness not fixed yet carries `"known_gap": "<why>"`. It is reported
+without failing the run, and fails it the day it passes, so the marker cannot outlive the gap.
+
+`vigie eval` ends with the figures the targets of section 7 (M2) are written in: risky shops
+flagged red or orange, honest shops shown red, known gaps.
+
+`vigie record -out <dir> <url>` checks a live shop and saves every answer it received as such a
+fixture, expecting exactly what it got. It is the way to turn a wrong verdict into a test case.
+Registration records are reduced to what the signals read (dates, roles, names, country) before
+they reach the disk. A recording is still a real shop's pages: it is a working copy, to be
+rewritten with invented names, numbers and addresses before anything is committed.
 
 ## 4. Optional LLM layer
 
@@ -675,11 +697,11 @@ vigie/
 │   ├── llm/                 # llm.go (interface), questions.go, schema.go,
 │   │                        # anthropic.go, openai.go, systemone.go
 │   ├── store/               # SQLite: cache, tokens, counters
-│   └── eval/                # fixture runner behind `vigie eval`
+│   └── eval/                # fixture runner and recorder behind `vigie eval` and `vigie record`
 ├── data/                    # networks.yml, IANA RDAP bootstrap, Tranco snapshot (embedded with go:embed)
 ├── extension/               # manifest.json, popup, options, background
 ├── shortcuts/               # iOS shortcut export + Android setup guide
-├── testdata/fixtures/       # saved HTML/JSON of shops, scrubbed of personal data
+├── testdata/fixtures/       # invented shops (HTML/JSON) with the result each must get
 ├── docs/                    # PLAN.md, SIGNALS.md, SECURITY.md
 ├── go.mod
 ├── Dockerfile

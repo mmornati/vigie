@@ -1,0 +1,81 @@
+{
+ "objectClassName": "domain",
+ "ldhName": "savons-fixture.fr",
+ "status": [
+  "active"
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "2026-10-05T09:00:00Z"
+  }
+ ],
+ "entities": [
+  {
+   "roles": [
+    "registrar"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Example Registrar SAS"
+     ]
+    ]
+   ]
+  },
+  {
+   "roles": [
+    "registrant"
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Savons Fixture SAS"
+     ],
+     [
+      "org",
+      {},
+      "text",
+      "Savons Fixture SAS"
+     ],
+     [
+      "adr",
+      {
+       "cc": "FR"
+      },
+      "text",
+      [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     ]
+    ]
+   ]
+  }
+ ]
+}

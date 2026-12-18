@@ -1,0 +1,39 @@
+{
+  "url": "https://tendance-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "orange",
+  "signals": {
+    "S5": "hit/most_products_discounted",
+    "S8": "hit",
+    "S9": "hit/customs_duties_mentioned"
+  },
+  "mx": [
+    "tendance-fixture.fr"
+  ],
+  "routes": {
+    "https://tendance-fixture.fr/": {
+      "file": "home.html"
+    },
+    "https://tendance-fixture.fr/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://tendance-fixture.fr/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://tendance-fixture.fr/livraison": {
+      "file": "livraison.html"
+    },
+    "https://tendance-fixture.fr/retours": {
+      "file": "retours.html"
+    },
+    "https://tendance-fixture.fr/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.nic.fr/domain/tendance-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://tendance-fixture.fr/wp-json/wc/store/v1/products?per_page=100": {
+      "file": "products.json"
+    }
+  }
+}

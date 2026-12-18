@@ -29,6 +29,27 @@ go build -o vigie ./cmd/vigie
 ./vigie check -lang en https://shop.example/
 ```
 
+## Working on a verdict
+
+A wrong verdict becomes a test before it becomes a fix.
+
+```bash
+./vigie record -out /tmp/shop https://shop.example/
+```
+
+saves everything the check received and a `fixture.json` expecting what it got. That directory holds
+a real shop's pages: keep it out of the repository. Rewrite it by hand as an invented shop under
+`testdata/fixtures/<name>/` that shows the same pattern, state what it must get (the verdict, and the
+signals that matter with their reason), then:
+
+```bash
+./vigie eval
+```
+
+replays every fixture offline and prints what differs. A fixture for a weakness you are not fixing in
+the same pull request carries `"known_gap": "<why>"`: the run stays green, and turns red the day the
+gap closes so that the marker gets removed. [docs/PLAN.md](docs/PLAN.md) section 3.8 has the details.
+
 ## Before you open a pull request
 
 Run what the CI runs:

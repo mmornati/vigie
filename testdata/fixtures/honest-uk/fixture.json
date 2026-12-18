@@ -1,0 +1,37 @@
+{
+  "url": "https://teas-fixture.uk/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "green",
+  "signals": {
+    "S13": "clear/legal_entity_named",
+    "S3": "unknown",
+    "S8": "clear",
+    "S9": "clear"
+  },
+  "mx": [
+    "teas-fixture.uk"
+  ],
+  "routes": {
+    "https://teas-fixture.uk/": {
+      "file": "home.html"
+    },
+    "https://teas-fixture.uk/legal-notice": {
+      "file": "legal-notice.html"
+    },
+    "https://teas-fixture.uk/terms": {
+      "file": "terms.html"
+    },
+    "https://teas-fixture.uk/shipping": {
+      "file": "shipping.html"
+    },
+    "https://teas-fixture.uk/returns-policy": {
+      "file": "returns-policy.html"
+    },
+    "https://teas-fixture.uk/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.nominet.uk/uk/domain/teas-fixture.uk": {
+      "file": "rdap.json"
+    }
+  }
+}

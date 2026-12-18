@@ -1,0 +1,39 @@
+{
+  "url": "https://maison-fixture.fr/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S1": "hit/domain_age_lt_6m",
+    "S5": "hit",
+    "S8": "hit",
+    "S10": "hit/closing_down_story",
+    "S13": "hit",
+    "S14": "hit/new_catalogue_old_story"
+  },
+  "mx": [
+    "maison-fixture.fr"
+  ],
+  "routes": {
+    "https://maison-fixture.fr/": {
+      "file": "home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://maison-fixture.fr/pages/livraison": {
+      "file": "livraison.html"
+    },
+    "https://maison-fixture.fr/pages/retours": {
+      "file": "retours.html"
+    },
+    "https://maison-fixture.fr/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.nic.fr/domain/maison-fixture.fr": {
+      "file": "rdap.json"
+    },
+    "https://maison-fixture.fr/products.json?limit=100": {
+      "file": "products.json"
+    }
+  }
+}

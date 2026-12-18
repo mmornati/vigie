@@ -1,0 +1,38 @@
+{
+  "url": "https://scarpe-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S3": "hit/vat_invalid",
+    "S10": "hit/closing_down_story",
+    "S9": "hit/ships_from_asia",
+    "S8": "hit/returns_impractical"
+  },
+  "known_gap": "C: the closing story, the shipping origin and the return address on request are only recognised in French and English",
+  "mx": [
+    "scarpe-fixture.com"
+  ],
+  "routes": {
+    "https://scarpe-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://scarpe-fixture.com/note-legali": {
+      "file": "note-legali.html"
+    },
+    "https://scarpe-fixture.com/spedizione": {
+      "file": "spedizione.html"
+    },
+    "https://scarpe-fixture.com/resi": {
+      "file": "resi.html"
+    },
+    "https://scarpe-fixture.com/contatti": {
+      "file": "contatti.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/scarpe-fixture.com": {
+      "file": "rdap.json"
+    },
+    "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/IT/vat/10987654321": {
+      "file": "vies.json"
+    }
+  }
+}

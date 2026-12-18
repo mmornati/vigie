@@ -1,0 +1,44 @@
+{
+  "url": "https://atelier-paris-fixture.com/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S2": "hit/french_presentation_foreign_entity",
+    "S8": "hit",
+    "S9": "hit/ships_from_asia",
+    "S6": "hit/no_phone"
+  },
+  "known_gap": "B: a score of exactly 40 is still orange, and a false claim of French origin does not count as a hard finding",
+  "mx": [
+    "atelier-paris-fixture.com"
+  ],
+  "routes": {
+    "https://atelier-paris-fixture.com/": {
+      "file": "home.html",
+      "header": {
+        "Powered-By": "Shopify"
+      }
+    },
+    "https://atelier-paris-fixture.com/pages/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://atelier-paris-fixture.com/pages/livraison": {
+      "file": "livraison.html"
+    },
+    "https://atelier-paris-fixture.com/pages/retours": {
+      "file": "retours.html"
+    },
+    "https://atelier-paris-fixture.com/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://atelier-paris-fixture.com/pages/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/atelier-paris-fixture.com": {
+      "file": "rdap.json"
+    },
+    "https://atelier-paris-fixture.com/products.json?limit=100": {
+      "file": "products.json"
+    }
+  }
+}

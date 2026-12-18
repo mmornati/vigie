@@ -1,0 +1,29 @@
+{
+  "url": "https://bijoux-fixture.shop/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S13": "hit/legal_notice_placeholder",
+    "S1": "hit/domain_age_lt_6m"
+  },
+  "mx": [
+    "bijoux-fixture.shop"
+  ],
+  "routes": {
+    "https://bijoux-fixture.shop/": {
+      "file": "home.html"
+    },
+    "https://bijoux-fixture.shop/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://bijoux-fixture.shop/retours": {
+      "file": "retours.html"
+    },
+    "https://bijoux-fixture.shop/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.gmoregistry.net/rdap/domain/bijoux-fixture.shop": {
+      "file": "rdap.json"
+    }
+  }
+}

@@ -247,6 +247,13 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		r.Verdict, r.Score, r.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
 	}
 	score(rep)
+	// A caller that went away mid-check (a phone that closed the connection)
+	// cancelled the fetches still running: the report describes part of the
+	// site only. It is returned as it is and never cached, so the next check
+	// reads the site again instead of being served this one.
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return rep, nil
+	}
 	modelled := ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil || c.Summariser != nil)
 	switch {
 	case !modelled:

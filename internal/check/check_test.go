@@ -367,6 +367,50 @@ func TestCacheServesSecondCheckWithoutFetching(t *testing.T) {
 	}
 }
 
+// cancelOnGet cancels the caller's context on the first fetch, as a client
+// that closes its connection while the home page is being read.
+type cancelOnGet struct {
+	Session
+	once   *sync.Once
+	cancel context.CancelFunc
+}
+
+func (s cancelOnGet) Get(ctx context.Context, rawURL string, accept ...string) (*netguard.Response, error) {
+	s.once.Do(s.cancel)
+	return s.Session.Get(ctx, rawURL, accept...)
+}
+
+// TestAbandonedCheckIsNotCached: a check whose caller went away has read
+// only part of the site. Caching it would serve that partial report to
+// every later check of the shop.
+func TestAbandonedCheckIsNotCached(t *testing.T) {
+	web := shellNL()
+	c := newChecker(t, web)
+	cache := &memCache{data: map[string][]byte{}, ttl: map[string]time.Duration{}}
+	c.Cache = cache
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	inner, once := c.NewSession, &sync.Once{}
+	c.NewSession = func(n int, b int64) Session {
+		return cancelOnGet{Session: inner(n, b), once: once, cancel: cancel}
+	}
+	if _, err := c.Check(ctx, "boutique-fixture.fr"); err != nil {
+		t.Fatal(err)
+	}
+	if len(cache.data) != 0 {
+		t.Fatalf("an abandoned check was cached: %v", cache.ttl)
+	}
+	// The next caller gets a fresh analysis, and that one is cached.
+	c.NewSession = inner
+	rep, err := c.Check(context.Background(), "boutique-fixture.fr")
+	if err != nil || rep.Cached {
+		t.Fatalf("second: %+v %v", rep, err)
+	}
+	if _, ok := cache.data["boutique-fixture.fr"]; !ok {
+		t.Error("a completed check was not cached")
+	}
+}
+
 // TestCachedRedirectorDoesNotHideItsDestination: once a link shortener's own
 // site is cached, a short link through it must still be followed and judged
 // on where it lands.

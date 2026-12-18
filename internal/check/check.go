@@ -49,6 +49,20 @@ type Cache interface {
 	PutReport(ctx context.Context, domain string, report []byte, now time.Time, ttl time.Duration) error
 }
 
+type refreshKey struct{}
+
+// WithRefresh asks for the site to be read again even when a recent report
+// is cached. The new report replaces the cached one.
+func WithRefresh(ctx context.Context) context.Context {
+	return context.WithValue(ctx, refreshKey{}, true)
+}
+
+// Refreshing reports whether ctx asks for the site to be read again.
+func Refreshing(ctx context.Context) bool {
+	fresh, _ := ctx.Value(refreshKey{}).(bool)
+	return fresh
+}
+
 // Memory is what a server remembers of the shops it found at high risk:
 // digests of their fingerprints, so that the next shop of the same operator
 // is recognised. Hosts and fingerprints are digests, never readable values.
@@ -200,7 +214,8 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	// is unknown until it has been followed.
 	host := hostKey(target.Host)
 	bare := (target.URL.Path == "" || target.URL.Path == "/") && target.URL.RawQuery == ""
-	if bare {
+	fresh := Refreshing(ctx)
+	if bare && !fresh {
 		if rep := c.cached(ctx, host, ev.Now); rep != nil {
 			return rep, nil
 		}
@@ -222,7 +237,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	sess.Restrict(ev.Domain)
 	if final := finalHost(home, host); final != host || !bare {
 		host = final
-		if rep := c.cached(ctx, host, ev.Now); rep != nil {
+		if rep := c.cached(ctx, host, ev.Now); rep != nil && !fresh {
 			return rep, nil
 		}
 	}

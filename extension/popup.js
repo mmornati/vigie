@@ -1,4 +1,4 @@
-import { errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
+import { ageOf, errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const lang = pickLang(navigator.language);
@@ -38,6 +38,14 @@ function render(report) {
   $("h-clear").textContent = t(lang, "clears");
   $("d-clear").hidden = !fill("clear", by("clear"));
   $("disclaimer").textContent = t(lang, "disclaimer");
+  // An answer can come from the server's cache: say how old it is, and let
+  // the person ask for the site to be read again.
+  const age = ageOf(report.checkedAt, Date.now());
+  $("age").textContent = age ? t(lang, age.key, age.n) : "";
+  const again = $("recheck");
+  again.textContent = t(lang, "recheck");
+  again.hidden = !report.cached;
+  again.disabled = false;
   $("result").hidden = false;
 }
 
@@ -49,7 +57,7 @@ function askForSetup() {
   button.addEventListener("click", () => api.runtime.openOptionsPage());
 }
 
-async function main() {
+async function main(refresh = false) {
   const { server, token } = await api.storage.local.get(["server", "token"]);
   if (!server || !validToken(token)) return askForSetup();
 
@@ -58,6 +66,7 @@ async function main() {
   if (!origin) return status("notAShop");
 
   status("checking");
+  $("result").hidden = true;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 50000);
   let response;
@@ -65,7 +74,7 @@ async function main() {
     response = await fetch(server + "/v1/check", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ url: origin, lang }),
+      body: JSON.stringify(refresh ? { url: origin, lang, refresh: true } : { url: origin, lang }),
       // The token must never follow a redirect to another address, and no
       // cookie or referrer accompanies the request.
       redirect: "error",
@@ -89,5 +98,10 @@ async function main() {
   if (!report) return status("errServer");
   render(report);
 }
+
+$("recheck").addEventListener("click", () => {
+  $("recheck").disabled = true;
+  main(true).catch(() => status("errServer"));
+});
 
 main().catch(() => status("errServer"));

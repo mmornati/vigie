@@ -92,11 +92,33 @@ export function parseReport(data) {
     score: num(data.score),
     coverage: num(data.coverage),
     summary: text(data.summary, 600),
+    cached: data.cached === true,
+    checkedAt: timeOf(data.checked_at),
     signals: sortSignals(Array.isArray(data.signals) ? data.signals.slice(0, 30) : []).map((s) => ({
       state: s.state,
       message: text(s.message, 300),
     })),
   };
+}
+
+/** Milliseconds of an ISO date, or null when it is not one. */
+function timeOf(v) {
+  if (typeof v !== "string" || v.length > 40) return null;
+  const ms = Date.parse(v);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * How old a result is, as a message key and a number: an answer served from
+ * the server's cache can be a day old, and the person should know.
+ */
+export function ageOf(checkedAt, now) {
+  if (checkedAt === null || !Number.isFinite(now)) return null;
+  const minutes = Math.floor((now - checkedAt) / 60000);
+  if (minutes < 2) return { key: "ageNow", n: 0 };
+  if (minutes < 60) return { key: "ageMinutes", n: minutes };
+  if (minutes < 48 * 60) return { key: "ageHours", n: Math.floor(minutes / 60) };
+  return { key: "ageDays", n: Math.floor(minutes / 1440) };
 }
 
 const STRINGS = {
@@ -117,6 +139,11 @@ const STRINGS = {
     errServer: "Le serveur Vigie ne répond pas correctement.",
     errNetwork: "Impossible de joindre le serveur Vigie.",
     disclaimer: "Avis automatique, à titre indicatif. Aucun signal n'est une preuve.",
+    ageNow: "Analysé à l'instant.",
+    ageMinutes: "Analysé il y a {n} min.",
+    ageHours: "Analysé il y a {n} h.",
+    ageDays: "Analysé il y a {n} jours.",
+    recheck: "Analyser à nouveau",
     optServer: "Adresse du serveur",
     optToken: "Jeton personnel",
     optSave: "Enregistrer",
@@ -145,6 +172,11 @@ const STRINGS = {
     errServer: "The Vigie server did not answer properly.",
     errNetwork: "Cannot reach the Vigie server.",
     disclaimer: "Automated opinion, for guidance only. No signal is proof.",
+    ageNow: "Checked just now.",
+    ageMinutes: "Checked {n} min ago.",
+    ageHours: "Checked {n} h ago.",
+    ageDays: "Checked {n} days ago.",
+    recheck: "Check again",
     optServer: "Server address",
     optToken: "Personal token",
     optSave: "Save",
@@ -163,7 +195,8 @@ export function pickLang(tag) {
   return String(tag || "").toLowerCase().startsWith("fr") ? "fr" : "en";
 }
 
-/** UI string for a key. */
-export function t(lang, key) {
-  return (STRINGS[lang] || STRINGS.en)[key] || key;
+/** UI string for a key; {n} is replaced by a whole number. */
+export function t(lang, key, n) {
+  const s = (STRINGS[lang] || STRINGS.en)[key] || key;
+  return Number.isInteger(n) ? s.replace("{n}", String(n)) : s;
 }

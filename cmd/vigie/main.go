@@ -53,6 +53,8 @@ func run(args []string) int {
 		return recordCmd(args[1:])
 	case "fingerprint":
 		return fingerprintCmd(args[1:])
+	case "stats":
+		return statsCmd(args[1:])
 	case "token":
 		return tokenCmd(args[1:])
 	case "healthcheck":
@@ -61,7 +63,7 @@ func run(args []string) int {
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|token add|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-refresh] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|stats [-days N]|token add|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -90,7 +92,7 @@ func serve() int {
 		log.Error("cannot build the checker", "error", err.Error())
 		return 1
 	}
-	api := &server.API{Checker: c, Verifier: &auth.Verifier{Store: st}, TrustedProxies: cfg.TrustedProxies}
+	api := &server.API{Checker: c, Verifier: &auth.Verifier{Store: st}, TrustedProxies: cfg.TrustedProxies, Counter: st}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -295,8 +297,9 @@ func checkCmd(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print the raw report as JSON")
 	lang := fs.String("lang", "fr", "language of the text report: fr or en")
+	refresh := fs.Bool("refresh", false, "read the site again even when a recent result is cached")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: vigie check [-json] [-lang fr|en] <url>")
+		fmt.Fprintln(os.Stderr, "usage: vigie check [-json] [-refresh] [-lang fr|en] <url>")
 		return 2
 	}
 	cfg, err := config.FromEnv()
@@ -319,7 +322,11 @@ func checkCmd(args []string) int {
 	}
 	// A one-shot command has no "next check": wait for the models.
 	c.Background = false
-	rep, err := c.Check(context.Background(), fs.Arg(0))
+	ctx := context.Background()
+	if *refresh {
+		ctx = check.WithRefresh(ctx)
+	}
+	rep, err := c.Check(ctx, fs.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "refused:", err)
 		return 1

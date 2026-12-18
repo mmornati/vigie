@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
+# The build stage runs on the machine that builds and cross-compiles for the
+# target: an image for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 # Some hosts are refused by Google's module proxy (403). Fall back to a second proxy,
@@ -12,7 +15,7 @@ COPY cmd ./cmd
 COPY data ./data
 COPY internal ./internal
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/vigie ./cmd/vigie
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/vigie ./cmd/vigie
 # Empty directory for the database volume, owned by the runtime user below.
 RUN mkdir -p /out/data && chown 65532:65532 /out/data && chmod 700 /out/data
 

@@ -43,9 +43,15 @@ type amount struct {
 // ParseHTML reads the prices printed on a listing page. It has no dates:
 // S14 stays unknown for this source.
 func ParseHTML(body []byte) Stats {
+	st, _ := parseHTML(body)
+	return st
+}
+
+// parseHTML also returns how much of the page's budget was spent.
+func parseHTML(body []byte) (Stats, int) {
 	root, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
-		return Stats{Source: "html"}
+		return Stats{Source: "html"}, 0
 	}
 	b := builder{source: "html"}
 	budget, products := maxHTMLNodes, 0
@@ -81,7 +87,7 @@ func ParseHTML(body []byte) Stats {
 		}
 	}
 	visit(root)
-	return b.stats()
+	return b.stats(), maxHTMLNodes - budget
 }
 
 // amounts collects the money amounts under n. reference is true inside a

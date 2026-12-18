@@ -7,7 +7,9 @@ needs two things from whoever runs the server: **its address** and **your person
 
 For Chrome, Edge, Brave and Firefox (128 or later).
 
-1. Get the `extension/` folder of the [repository](https://github.com/mmornati/vigie/tree/main/extension).
+1. Download `vigie-extension-<version>.zip` from the latest
+   [release](https://github.com/mmornati/vigie/releases/latest) and unzip it (or take the `extension/`
+   folder of the repository).
 2. **Chrome, Edge, Brave**: open `chrome://extensions`, enable *Developer mode*, choose *Load unpacked* and
    select the folder. **Firefox**: open `about:debugging#/runtime/this-firefox`, choose *Load Temporary
    Add-on* and select `manifest.json` (a temporary add-on is removed when Firefox closes).
@@ -20,9 +22,12 @@ For Chrome, Edge, Brave and Firefox (128 or later).
 The popup shows the verdict, the score, the share of checks that could be run, then three lists: what was
 found, what could not be checked, and what looks fine.
 
+The server keeps an answer for a day. Under the lists, the popup says when the site was read ("Checked 5 h
+ago"); when the answer came from that memory, **Check again** asks the server to read the site anew.
+
 The extension acts only when you click. It sends the site's address, never the page, and it can contact one
-server only: yours. For Safari on a Mac, a locally signed build is attached to each
-[release](https://github.com/mmornati/vigie/releases); on an iPhone use the Shortcut below.
+server only: yours. For Safari on a Mac, a locally signed build is attached to
+[release v0.1.0](https://github.com/mmornati/vigie/releases/tag/v0.1.0); on an iPhone use the Shortcut below.
 
 ## Phone
 
@@ -37,7 +42,18 @@ On the machine where Vigie is built, no server or token is needed:
 ./vigie check -lang en https://shop.example/
 ```
 
-`-json` prints the raw report. Against a running server, from anywhere:
+`-json` prints the raw report; `-refresh` reads the site again when a recent result is cached. Other
+commands for whoever runs the server:
+
+| Command | What it does |
+|---|---|
+| `vigie token add <name>`, `list`, `revoke <id>` | personal tokens ([API](API.md#tokens)) |
+| `vigie stats` | how many answers were given, by verdict ([API](API.md#usage-figures)) |
+| `vigie fingerprint <url>` | what could tie a shop to others, as an entry for [your list](NETWORKS.md) |
+| `vigie record -out <dir> <url>` | saves what a check read, as a fixture to reproduce a wrong verdict |
+| `vigie eval` | the verdicts on the repository's invented shops |
+
+Against a running server, from anywhere:
 
 ```bash
 curl -s https://vigie.example/v1/check -H "Authorization: Bearer $VIGIE_TOKEN" -H "Content-Type: application/json" -d '{"url":"https://shop.example/","lang":"en"}'

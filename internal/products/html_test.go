@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mmornati/vigie/internal/netguard"
 )
@@ -113,28 +112,26 @@ func TestCollectFallsBackOnPrintedPrices(t *testing.T) {
 	}
 }
 
-// Wrappers named "price" nested hundreds deep around a long text must not
-// make the reader search the same text once per wrapper without limit.
+// Wrappers named "price" nested hundreds deep must not make the reader
+// search the same content once per wrapper. The work is counted, not timed:
+// a node visited costs one, text read costs one per 64 bytes.
 func TestParseHTMLWorkIsBounded(t *testing.T) {
-	var b strings.Builder
-	for i := 0; i < 400; i++ {
-		b.WriteString(`<div class="price">`)
+	nested := strings.Repeat(`<div class="price">`, 400)
+
+	// Nothing to find: the content is read once, by the outermost wrapper.
+	nodes := strings.Repeat(`<i>x</i>`, 20000)
+	if _, spent := parseHTML([]byte(nested + nodes)); spent > 2*(400+2*20000) {
+		t.Errorf("many nodes: spent %d", spent)
 	}
-	for i := 0; i < 20000; i++ {
-		b.WriteString(`<i>x</i>`)
+	text := strings.Repeat("lorem ipsum ", 8000)
+	if _, spent := parseHTML([]byte(nested + text)); spent > 2*(400+len(text)/64) {
+		t.Errorf("one text without amounts: spent %d, one pass costs about %d", spent, 400+len(text)/64)
 	}
-	start := time.Now()
-	ParseHTML([]byte(b.String()))
-	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("took %v", d)
-	}
-	// The same nesting around one long text, with and without amounts in it.
-	for _, text := range []string{strings.Repeat("lorem ipsum ", 80000), strings.Repeat("1,00 € ", 80000)} {
-		start = time.Now()
-		ParseHTML([]byte(strings.Repeat(`<div class="price">`, 400) + text))
-		if d := time.Since(start); d > 2*time.Second {
-			t.Errorf("one long text: took %v", d)
-		}
+	// Too many amounts for one product: every wrapper looks, and the budget
+	// of the page ends it. The last step may overdraw it by one text.
+	amounts := strings.Repeat("1,00 € ", 80000)
+	if _, spent := parseHTML([]byte(nested + amounts)); spent > maxHTMLNodes+len(amounts)/64+2 {
+		t.Errorf("one text full of amounts: spent %d of %d", spent, maxHTMLNodes)
 	}
 	var many strings.Builder
 	for i := 0; i < 2000; i++ {

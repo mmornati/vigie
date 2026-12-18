@@ -16,6 +16,9 @@ Content-Type: application/json
 - `url` — the shop's address. Clients should send the site's origin only, not the full page address: the
   path is not needed and stays private that way.
 - `lang` — `fr` or `en`. Optional; `Accept-Language` is used otherwise.
+- `refresh` — `true` reads the site again instead of answering from the cache, and replaces the cached
+  result. Optional. An answer is cached for a day (an hour when the site could not be analysed), so a client
+  should send it only when a person asks for a new analysis. It counts in the hourly limit like any check.
 
 ```json
 {
@@ -60,6 +63,9 @@ models are still working: check the same site again later to get their additions
 Limits: 30 checks per hour per token; 10 failed authentications per minute per client address, after which
 that address is refused for the rest of the minute; 4 analyses at a time; one analysis per site at a time.
 
+`cached` and `checked_at` say whether the answer came from the cache and when the site was read: a client
+can show the age of what it displays.
+
 ## `GET /healthz`
 
 Returns `{"status":"ok"}`. No authentication, no information.
@@ -82,3 +88,24 @@ docker exec vigie /vigie token revoke 0a1b2c3d
 ```
 
 The token is displayed once. The database keeps its SHA-256 only.
+
+## Usage figures
+
+The server counts the answers it gives, per day and per verdict. It does not record for which site, nor for
+whom.
+
+```bash
+docker exec vigie /vigie stats
+```
+
+```text
+Last 30 days: 42 answers, 11 of them from the cache.
+  high risk            6
+  caution              9
+  no worrying signal   21
+  established site     4
+  could not analyse    2
+Shops remembered as found at high risk: 5.
+```
+
+`-days N` changes the period (up to 400 days, after which counts are dropped).

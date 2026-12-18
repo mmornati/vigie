@@ -689,8 +689,9 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
 - Clients send as little as possible: the extension sends the tab's **origin** only, never the
   path or query. Share-sheet clients send the full shared URL because it may be a redirector;
   the server reduces it to a domain and discards the rest.
-- Stored: domain, result, timestamps. Not stored: client IP, original URL, which token asked
-  about which domain.
+- Stored: domain, result, timestamps; digests of the fingerprints of the shops found at high
+  risk (3.6), under a digest of their host; a count of answers per day and verdict. Not stored:
+  client IP, original URL, which token asked about which domain.
 - Application logs: timestamp, token label, outcome, duration. No domain at INFO level.
   Traefik access logs see only `POST /v1/check`.
 - RDAP personal data (registrant name, e-mail, phone) is used in memory for S4/S11 and reduced
@@ -702,6 +703,10 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
   Renovate or Dependabot. Builds use `-trimpath` and a pinned Go toolchain version.
 - CI: `go vet`, `staticcheck`, `go test -race`, `govulncheck`, Semgrep, Trivy on the image.
 - GitHub Actions pinned by commit SHA, `permissions: contents: read` by default.
+- A release is a tag `vX.Y.Z` on `main`. The release workflow runs the tests again, builds the
+  binaries, the extension archive and their checksums (`scripts/release.sh`), builds and
+  smoke-tests the image for amd64 and arm64, pushes it to `ghcr.io`, then creates the GitHub
+  release. It is the only job with write permissions, and it deploys nothing.
 - Secret scanning and push protection enabled on the repository.
 - `SECURITY.md` with a private reporting address.
 
@@ -762,6 +767,7 @@ at all.
 | M3 | Tokens + CLI, rate limits, per-target throttle, deploy on Coolify, port 25 / PTR check | a family token works from outside; an unauthenticated or revoked token gets 401; the API cannot reach other Coolify services (tested from inside the container) |
 | M4 | Extension (Chrome, Firefox), iOS Shortcut, Android share | one-tap check on every family device |
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
+| M6 | Measured calibration on 35 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
 
 ## 8. Repo layout (target)
 

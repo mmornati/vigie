@@ -57,7 +57,12 @@ func TestTokenLifecycle(t *testing.T) {
 	if len(stored) != 32 || bytes.Contains(stored, []byte(plain)) {
 		t.Fatal("the store must hold a 32-byte hash")
 	}
-	secret := plain[strings.LastIndex(plain, "_")+1:]
+	// The secret is base64url: it may itself contain "_", so it is cut by
+	// position, after "vg_", the 8-character id and "_".
+	secret := plain[len("vg_")+len(rec.ID)+1:]
+	if len(secret) != 43 {
+		t.Fatalf("secret of %d characters", len(secret))
+	}
 	for _, f := range []string{path, path + "-wal"} {
 		raw, _ := readFile(f)
 		if bytes.Contains(raw, []byte(secret)) {

@@ -226,6 +226,9 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 			ev.Legal = legal.Extract(snap.AllText(site.Legal, site.Terms, site.Contact))
 			// Contact details often sit in the home page footer only.
 			ev.Legal.AddContacts(snap.Text(site.Home))
+			// What the pages declare about their publisher in schema.org
+			// markup fills what the patterns did not find.
+			ev.Legal.AddStructured(snap.JSONLD)
 			var inner sync.WaitGroup
 			inner.Add(2)
 			go func() {
@@ -236,7 +239,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 				defer inner.Done()
 				ev.Mail = c.mail(ctx, ev.Domain, ev.Legal)
 			}()
-			if st, perr := products.Collect(ctx, sess.Get, snap.BaseURL, snap.Platform); perr == nil {
+			if st, perr := products.Collect(ctx, sess.Get, snap.BaseURL, snap.Platform, products.Listing{Home: home.Body, Catalogue: snap.Catalogue}); perr == nil {
 				ev.Products = &st
 			}
 			inner.Wait()

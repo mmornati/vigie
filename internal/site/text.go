@@ -30,7 +30,16 @@ type Document struct {
 	Links []Link
 	// Hreflangs are the language codes of <link rel="alternate" hreflang>.
 	Hreflangs []string
+	// JSONLD are the page's schema.org blocks (<script
+	// type="application/ld+json">), raw. They are data, never executed.
+	JSONLD []string
 }
+
+// Bounds on the structured data kept from one page.
+const (
+	maxJSONLDBlocks = 8
+	maxJSONLDBytes  = 64 << 10
+)
 
 var skipped = map[atom.Atom]bool{
 	atom.Script: true, atom.Style: true, atom.Noscript: true, atom.Svg: true,
@@ -79,6 +88,10 @@ func Parse(body []byte) Document {
 				}
 			case atom.Main:
 				inMain = true
+			}
+			if n.DataAtom == atom.Script && strings.EqualFold(strings.TrimSpace(attr(n, "type")), "application/ld+json") &&
+				n.FirstChild != nil && len(doc.JSONLD) < maxJSONLDBlocks && len(n.FirstChild.Data) <= maxJSONLDBytes {
+				doc.JSONLD = append(doc.JSONLD, n.FirstChild.Data)
 			}
 			if skipped[n.DataAtom] {
 				return

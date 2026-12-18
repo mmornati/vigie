@@ -4,6 +4,7 @@
 package legal
 
 import (
+	"encoding/json"
 	"regexp"
 	"sort"
 	"strings"
@@ -390,4 +391,108 @@ func appendUnique(list []string, v string) []string {
 		return list
 	}
 	return append(list, v)
+}
+
+// sellerTypes are the schema.org types that describe who publishes a page.
+var sellerTypes = map[string]bool{
+	"Organization": true, "Corporation": true, "LocalBusiness": true, "Store": true,
+	"OnlineStore": true, "OnlineBusiness": true, "ClothingStore": true, "HomeGoodsStore": true,
+}
+
+var reCountryCode = regexp.MustCompile(`^[A-Za-z]{2}$`)
+
+// AddStructured reads the schema.org blocks of a shop's pages (JSON-LD) and
+// fills what the patterns did not find: a phone number, an e-mail address,
+// a VAT number, the legal name and the country of the organisation. Like
+// the page text, it is what the shop says about itself, and is verified
+// elsewhere. Blocks that do not parse are skipped.
+func (f *Facts) AddStructured(blocks []string) {
+	for _, raw := range blocks {
+		var doc any
+		if len(raw) > maxInput || json.Unmarshal([]byte(raw), &doc) != nil {
+			continue
+		}
+		f.walkStructured(doc, 0)
+	}
+	if len(f.SIREN) == 0 {
+		for _, v := range f.VAT {
+			if len(v) == 13 && strings.HasPrefix(v, "FR") && ValidSIREN(v[4:]) {
+				f.SIREN = appendUnique(f.SIREN, v[4:])
+			}
+		}
+	}
+	if f.Country == "" {
+		f.Country = seatCountry("", *f)
+	}
+}
+
+func (f *Facts) walkStructured(v any, depth int) {
+	if depth > 4 {
+		return
+	}
+	switch x := v.(type) {
+	case []any:
+		for i, item := range x {
+			if i >= 50 {
+				break
+			}
+			f.walkStructured(item, depth+1)
+		}
+	case map[string]any:
+		if graph, ok := x["@graph"]; ok {
+			f.walkStructured(graph, depth+1)
+		}
+		if !isSellerType(x["@type"]) {
+			return
+		}
+		text := func(key string) string {
+			s, _ := x[key].(string)
+			if len(s) > 200 {
+				return ""
+			}
+			return strings.TrimSpace(s)
+		}
+		if tel := text("telephone"); tel != "" {
+			if d := digits(tel); len(d) >= 8 && len(d) <= 15 {
+				f.Phones = appendUnique(f.Phones, digitsPlus(tel))
+			}
+		}
+		if e := strings.ToLower(strings.TrimPrefix(text("email"), "mailto:")); e != "" && reEmail.FindString(e) == e && !ignoredEmail(e) {
+			f.Emails = appendUnique(f.Emails, e)
+		}
+		for _, key := range []string{"vatID", "taxID"} {
+			if m := reVAT.FindString(strings.ToUpper(text(key))); m != "" {
+				f.VAT = appendUnique(f.VAT, strings.ReplaceAll(m, " ", ""))
+			}
+		}
+		if name := text("legalName"); f.CompanyName == "" && len([]rune(name)) >= 2 && len([]rune(name)) <= 80 && !isProvider(name) {
+			f.CompanyName = name
+		}
+		if addr, ok := x["address"].(map[string]any); ok && f.Country == "" {
+			switch c := addr["addressCountry"].(type) {
+			case string:
+				if reCountryCode.MatchString(c) {
+					f.Country = strings.ToUpper(c)
+				}
+			case map[string]any:
+				if name, _ := c["name"].(string); reCountryCode.MatchString(name) {
+					f.Country = strings.ToUpper(name)
+				}
+			}
+		}
+	}
+}
+
+func isSellerType(t any) bool {
+	switch x := t.(type) {
+	case string:
+		return sellerTypes[x]
+	case []any:
+		for _, item := range x {
+			if s, _ := item.(string); sellerTypes[s] {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -162,3 +162,32 @@ func TestDetectLanguage(t *testing.T) {
 		t.Errorf("a mix must not be attributed: %q", got)
 	}
 }
+
+func TestParseKeepsStructuredDataAsData(t *testing.T) {
+	doc := Parse([]byte(`<html><head><script type="application/ld+json">{"@type":"Organization","legalName":"X SAS"}</script>
+		<script>alert("not kept")</script><script type="APPLICATION/LD+JSON"> [] </script></head><body><p>Bonjour</p></body></html>`))
+	if len(doc.JSONLD) != 2 || !strings.Contains(doc.JSONLD[0], "X SAS") {
+		t.Fatalf("got %q", doc.JSONLD)
+	}
+	if strings.Contains(doc.Full, "legalName") || strings.Contains(doc.Full, "alert") {
+		t.Errorf("script content leaked into the text: %q", doc.Full)
+	}
+	var many strings.Builder
+	for i := 0; i < 30; i++ {
+		many.WriteString(`<script type="application/ld+json">{}</script>`)
+	}
+	if got := len(Parse([]byte(many.String())).JSONLD); got != maxJSONLDBlocks {
+		t.Errorf("kept %d blocks", got)
+	}
+}
+
+func TestCatalogueLink(t *testing.T) {
+	base, _ := url.Parse("https://shop.example.com/")
+	links := []Link{{Href: "/products/robe-rouge"}, {Href: "https://elsewhere.example/shop"}, {Href: "/fr/promotions/?utm=1#top"}, {Href: "/shop"}}
+	if got := catalogue(base, "example.com", links); got != "https://shop.example.com/fr/promotions/" {
+		t.Errorf("got %q", got)
+	}
+	if got := catalogue(base, "example.com", links[:2]); got != "" {
+		t.Errorf("got %q", got)
+	}
+}

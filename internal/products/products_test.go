@@ -72,7 +72,7 @@ func TestCollectFallsBackToUnavailable(t *testing.T) {
 		asked = append(asked, u)
 		return &netguard.Response{Status: 429, Body: []byte("local_rate_limited")}, nil
 	}
-	_, err := Collect(context.Background(), get, "https://shop.example.com", "")
+	_, err := Collect(context.Background(), get, "https://shop.example.com", "", Listing{})
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -85,7 +85,7 @@ func TestCollectShopify(t *testing.T) {
 	get := func(_ context.Context, u string, _ ...string) (*netguard.Response, error) {
 		return &netguard.Response{Status: 200, Body: []byte(shopifyDoc)}, nil
 	}
-	st, err := Collect(context.Background(), get, "https://shop.example.com", "shopify")
+	st, err := Collect(context.Background(), get, "https://shop.example.com", "shopify", Listing{})
 	if err != nil || st.Source != "shopify" || st.Sampled != 4 {
 		t.Fatalf("st=%+v err=%v", st, err)
 	}

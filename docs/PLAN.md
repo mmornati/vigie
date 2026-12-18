@@ -147,7 +147,7 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 | S9 | Ships from Asia (15), from outside the EU (10), customs duties on a domestic delivery (5) | CGV / shipping / FAQ | 15 | |
 | S10 | "Store closing / liquidation / fin de stock" storytelling | homepage, banners | 15 | |
 | S11 | Matches a known network | local list + fingerprints, see 3.6 | 25 hard / 5 soft | |
-| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. |
+| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. On a shop presented as French and written in French, a seller who is named but whose legal notice and terms leave out at least three of the four statements the law requires of every seller (registration number, host, right of withdrawal, consumer mediator) is a hit of 10 (`legal_mentions_missing`), which is not a hard finding. One or two missing are common on honest small shops and count for nothing. |
 | S14 | Whole catalogue created in the last 90 days while the shop claims years of history | product `created_at` | 10 | New. Needs product data, else `unknown`. |
 
 #### 3.2.1 Domain age without a registry date
@@ -176,6 +176,16 @@ top million, so it does not discriminate. Tranco is used the other way round, se
 
 Backlog, not in v1: countdown timers and fake stock counters, stolen product images (reverse
 image search), first Wayback Machine snapshot as a second age signal, dead social links.
+
+### 3.2.2 What the pages declare in schema.org markup
+
+Many shops describe themselves in a JSON-LD block (`Organization`, `Store`, `LocalBusiness`…),
+often more completely than in their legal notice. After the patterns have read the pages, the
+blocks of the home, legal, contact and about pages fill what is still missing: phone, e-mail, VAT
+number (a French one gives the SIREN), legal name and country. They never replace what the notice
+says, a provider's name is refused as it is in the text, and what they declare is verified like
+everything else: the number goes to the register, the e-mail to DNS. Blocks are parsed as data,
+bounded in size, count and depth, and are never executed.
 
 ### 3.3 S3 — company identifiers
 
@@ -213,7 +223,13 @@ Sources, tried in order, first usable wins:
    `created_at`.
 2. WooCommerce Store API `/wp-json/wc/store/v1/products?per_page=100`: `prices.regular_price`,
    `prices.sale_price`, `on_sale`.
-3. HTML of the main collection / shop page: sale and compare-at price markup, JSON-LD `Offer`.
+3. The prices printed on the shop's own pages, for every platform without a feed (PrestaShop,
+   Magento, Wix, custom sites). Each element whose class names a price is one product; a
+   struck-through amount inside it, or one in an element whose class names the former price, is
+   the reference price. The home page already fetched is read first. Only when it shows fewer
+   than 20 products is one more page fetched: the first same-domain link to a listing
+   (`/promotions`, `/boutique`, `/shop`, `/collections`…). There are no dates in this source, so
+   S14 stays `unknown`. Marked `"source": "html"`.
 4. **Client-assisted** (extension only): the extension reads `/products.json` from the user's
    own browser, on the shop's origin, and sends aggregated numbers
    (`sampled`, `discounted`, `median_discount`, `oldest_created_at`). Marked

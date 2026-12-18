@@ -100,6 +100,7 @@ var messages = map[string]pair{
 	"no_legal_notice":          {"Aucune mention légale n'a été trouvée.", "No legal notice was found."},
 	"legal_notice_placeholder": {"Les mentions légales sont un modèle non rempli.", "The legal notice is an unfilled template."},
 	"no_legal_entity":          {"Aucune société n'est identifiée comme vendeur.", "No company is identified as the seller."},
+	"legal_mentions_missing":   {"Le vendeur est nommé, mais des mentions obligatoires manquent ({missing}).", "The seller is named, but mandatory statements are missing ({missing})."},
 	"legal_entity_named":       {"Le vendeur est identifié.", "The seller is identified."},
 	// S14
 	"new_catalogue_old_story":      {"La boutique revendique des années d'existence mais tout son catalogue a moins de {days} jours.", "The shop claims years of history but its whole catalogue is under {days} days old."},
@@ -110,14 +111,18 @@ var messages = map[string]pair{
 
 // keywords translates the enumerated values that can appear in parameters.
 var keywords = map[string]pair{
-	"address_on_request": {"adresse de retour communiquée sur demande", "return address given on request"},
-	"returns_to_asia":    {"retours vers l'Asie", "returns to Asia"},
-	"partial_refund":     {"remboursement partiel", "partial refund"},
-	"number":             {"numéro d'immatriculation", "registration number"},
-	"registrant":         {"titulaire du domaine", "domain holder"},
-	"myshopify":          {"boutique Shopify", "Shopify store"},
-	"company":            {"nom de société", "company name"},
-	"email":              {"domaine e-mail", "e-mail domain"},
+	"address_on_request":  {"adresse de retour communiquée sur demande", "return address given on request"},
+	"returns_to_asia":     {"retours vers l'Asie", "returns to Asia"},
+	"partial_refund":      {"remboursement partiel", "partial refund"},
+	"number":              {"numéro d'immatriculation", "registration number"},
+	"registration_number": {"numéro d'immatriculation", "registration number"},
+	"host":                {"hébergeur", "hosting provider"},
+	"withdrawal_right":    {"droit de rétractation", "right of withdrawal"},
+	"mediator":            {"médiateur de la consommation", "consumer mediator"},
+	"registrant":          {"titulaire du domaine", "domain holder"},
+	"myshopify":           {"boutique Shopify", "Shopify store"},
+	"company":             {"nom de société", "company name"},
+	"email":               {"domaine e-mail", "e-mail domain"},
 }
 
 var verdicts = map[string]pair{

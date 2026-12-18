@@ -37,6 +37,7 @@ func TestEvaluate(t *testing.T) {
 		{"one moderate issue", []signals.Result{h("S5", 20, 20), h("S8", 15, 15), c("S1", 30), c("S13", 25)}, true, false, Orange, 65},
 		{"score below 40", []signals.Result{h("S5", 20, 20), h("S8", 15, 15), h("S10", 15, 15), h("S2", 20, 15), c("S1", 30)}, true, false, Red, 35},
 		{"two strong signals beat a decent score", []signals.Result{h("S1", 30, 20), h("S13", 25, 25), c("S5", 20), c("S7", 30)}, true, false, Red, 55},
+		{"an incomplete legal notice is not a hard finding", []signals.Result{h("S13", 25, 10), c("S1", 30), c("S5", 20), c("S7", 30)}, true, false, Green, 90},
 		{"a 10-point S1 is not strong", []signals.Result{h("S1", 30, 10), h("S13", 25, 25), c("S5", 20), c("S7", 30)}, true, false, Orange, 65},
 		{"soft S11 and weak S7 are not strong", []signals.Result{h("S11", 25, 5), h("S7", 30, 10), c("S1", 30), c("S13", 25)}, true, false, Green, 85},
 		{"mostly unknown is never green", []signals.Result{c("S1", 30), u("S5", 20), u("S13", 25), u("S7", 30)}, true, false, Unknown, 100},

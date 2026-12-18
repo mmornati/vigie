@@ -352,7 +352,48 @@ func distinctLanguages(hreflangs []string) int {
 	return len(seen)
 }
 
-// NoLegalEntity is S13: nobody is named as the seller.
+// What French law requires a shop to state, each recognised by one word.
+var (
+	reMediator     = regexp.MustCompile(`(?i)m[ée]diat(?:eur|rice|ion)`)
+	reWithdrawal   = regexp.MustCompile(`(?i)r[ée]tractation`)
+	reHostMention  = regexp.MustCompile(`(?i)h[ée]berg(?:eur|ement|[ée])`)
+	reRegistration = regexp.MustCompile(`(?i)\bR\.?C\.?S\b|\bSIRE[NT]\b|registre du commerce|r[ée]pertoire des m[ée]tiers|\bRNE\b|TVA intracommunautaire`)
+)
+
+// missingMentions lists what a shop presented as French leaves out of its
+// legal notice and terms, among four statements the law requires of every
+// seller: a registration number, the host, the right of withdrawal and the
+// consumer mediator. It returns nil when the question does not apply or
+// cannot be answered: another presentation, another language, or neither
+// page read.
+func missingMentions(ev Evidence) []string {
+	s := ev.Snapshot
+	if !frenchPresentation(ev) || (s.Text(site.Legal) == "" && s.Text(site.Terms) == "") {
+		return nil
+	}
+	text := s.AllText(site.Legal, site.Terms, site.Returns)
+	if lang := site.DetectLanguage(text); lang != "fr" {
+		return nil
+	}
+	var missing []string
+	if !ev.Legal.HasIdentifier() && !reRegistration.MatchString(text) {
+		missing = append(missing, "registration_number")
+	}
+	if !reHostMention.MatchString(text) {
+		missing = append(missing, "host")
+	}
+	if !reWithdrawal.MatchString(text) {
+		missing = append(missing, "withdrawal_right")
+	}
+	if !reMediator.MatchString(text) {
+		missing = append(missing, "mediator")
+	}
+	return missing
+}
+
+// NoLegalEntity is S13: nobody is named as the seller, or, on a shop
+// presented as French, a seller is named in a notice that leaves out most of
+// what the law requires.
 func NoLegalEntity(ev Evidence) Result {
 	const id, weight = "S13", 25
 	s := ev.Snapshot
@@ -361,6 +402,11 @@ func NoLegalEntity(ev Evidence) Result {
 	}
 	switch {
 	case ev.Legal.HasEntity() && !ev.Legal.Placeholder:
+		// Small honest shops often forget one or two of the four: only a
+		// notice that leaves out most of them is a finding.
+		if missing := missingMentions(ev); len(missing) >= 3 {
+			return hit(id, weight, 10, "legal_mentions_missing", map[string]any{"missing": missing})
+		}
 		return clear(id, weight, "legal_entity_named")
 	case onlyHome(s):
 		// Nothing but the home page was read: Vigie cannot tell a shop
@@ -370,10 +416,8 @@ func NoLegalEntity(ev Evidence) Result {
 		return hit(id, weight, 25, "no_legal_notice", nil)
 	case ev.Legal.Placeholder:
 		return hit(id, weight, 25, "legal_notice_placeholder", nil)
-	case !ev.Legal.HasEntity():
-		return hit(id, weight, 25, "no_legal_entity", nil)
 	}
-	return clear(id, weight, "legal_entity_named")
+	return hit(id, weight, 25, "no_legal_entity", nil)
 }
 
 var reHistoryClaim = regexp.MustCompile(`(?i)depuis (?:19|20)\d\d|depuis (?:plus de )?(?:\d+|dix|quinze|vingt|trente) ans|apr[èe]s (?:plus de )?\d+ (?:ans|années)|\d+ (?:ans|années) d'(?:activit[ée]|exp[ée]rience|existence)` +

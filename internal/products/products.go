@@ -20,7 +20,7 @@ var ErrUnavailable = errors.New("products: no usable source")
 
 // Stats summarises a product sample.
 type Stats struct {
-	Source     string // "shopify", "woocommerce" or "client"
+	Source     string // "shopify", "woocommerce" or "html"
 	Sampled    int    // products with a usable price
 	Discounted int    // products sold below their reference price
 	// MedianDiscount is the median reduction among discounted products, 0..1.
@@ -41,10 +41,23 @@ func (s Stats) DiscountedShare() float64 {
 // Getter is the guarded fetch function (netguard.Session.Get).
 type Getter func(ctx context.Context, rawURL string, accept ...string) (*netguard.Response, error)
 
+// Listing is what the shop's own pages can tell about prices when no feed
+// answers: the home page already fetched, and the address of a page that
+// lists products, if the home page links to one.
+type Listing struct {
+	Home      []byte
+	Catalogue string
+}
+
+// minSample is the smallest sample S5 accepts; below it, a second listing
+// page is worth one more request.
+const minSample = 20
+
 // Collect tries the sources in order (plan 3.4). Each source gets one
-// request and no retry: a 429 simply moves on. With an
-// unknown platform both feeds are tried; with a detected one, only its own.
-func Collect(ctx context.Context, get Getter, baseURL, platform string) (Stats, error) {
+// request and no retry: a 429 simply moves on. With an unknown platform both
+// feeds are tried; with a detected one, only its own. When no feed answers,
+// the prices printed on the shop's pages are read.
+func Collect(ctx context.Context, get Getter, baseURL, platform string, pages Listing) (Stats, error) {
 	type source struct {
 		platform, path string
 		parse          func([]byte) (Stats, error)
@@ -65,6 +78,17 @@ func Collect(ctx context.Context, get Getter, baseURL, platform string) (Stats, 
 		if err == nil && st.Sampled > 0 {
 			return st, nil
 		}
+	}
+	st := ParseHTML(pages.Home)
+	if st.Sampled < minSample && pages.Catalogue != "" {
+		if resp, err := get(ctx, pages.Catalogue, "text/html"); err == nil && resp.Status == 200 {
+			if more := ParseHTML(resp.Body); more.Sampled > st.Sampled {
+				st = more
+			}
+		}
+	}
+	if st.Sampled > 0 {
+		return st, nil
 	}
 	return Stats{}, ErrUnavailable
 }

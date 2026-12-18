@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -72,5 +73,59 @@ func TestSchemaHoldsNoPersonalColumns(t *testing.T) {
 		if !allowed[name] {
 			t.Errorf("unexpected column %q in cache: only domain, result and timestamps may be stored", name)
 		}
+	}
+}
+
+func TestFlaggedShopsAreRecognisedByOthersOnly(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx, now := context.Background(), time.Unix(1_800_000_000, 0)
+
+	if _, known, err := s.Flagged(ctx, "host-b", []string{"fp1"}, now); err != nil || known {
+		t.Fatalf("an empty memory knows nothing: %v, %v", known, err)
+	}
+	if err := s.Flag(ctx, "host-a", []string{"fp1", "fp2"}, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	// The shop itself is not "another shop".
+	if shops, known, _ := s.Flagged(ctx, "host-a", []string{"fp1"}, now); shops != 0 || known {
+		t.Errorf("itself: %d, %v", shops, known)
+	}
+	if shops, known, _ := s.Flagged(ctx, "host-b", []string{"fp0", "fp2"}, now); shops != 1 || !known {
+		t.Errorf("another shop sharing one: %d, %v", shops, known)
+	}
+	if shops, known, _ := s.Flagged(ctx, "host-b", []string{"fp9"}, now); shops != 0 || !known {
+		t.Errorf("nothing shared: %d, %v", shops, known)
+	}
+	if shops, known, _ := s.Flagged(ctx, "host-b", nil, now); shops != 0 || !known {
+		t.Errorf("no fingerprint: %d, %v", shops, known)
+	}
+	// Two shops sharing two fingerprints are still two shops.
+	_ = s.Flag(ctx, "host-c", []string{"fp1", "fp2"}, now, time.Hour)
+	if shops, _, _ := s.Flagged(ctx, "host-b", []string{"fp1", "fp2"}, now); shops != 2 {
+		t.Errorf("got %d shops", shops)
+	}
+	// Flagging again replaces; unflagging forgets; time forgets too.
+	_ = s.Flag(ctx, "host-c", []string{"fp7"}, now, time.Hour)
+	_ = s.Unflag(ctx, "host-a")
+	if shops, _, _ := s.Flagged(ctx, "host-b", []string{"fp1", "fp2"}, now); shops != 0 {
+		t.Errorf("after replace and unflag: %d", shops)
+	}
+	if shops, known, _ := s.Flagged(ctx, "host-b", []string{"fp7"}, now.Add(2*time.Hour)); shops != 0 || known {
+		t.Errorf("after expiry: %d, %v", shops, known)
+	}
+	// More fingerprints than one shop may have are cut, not refused.
+	many := make([]string, 100)
+	for i := range many {
+		many[i] = fmt.Sprint("fp-", i)
+	}
+	if err := s.Flag(ctx, "host-d", many, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Flagged(ctx, "host-b", many, now); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -270,13 +270,29 @@ A and B never add up: S7 is 30 at most.
 
 ### 3.6 S11 — known networks
 
-Hard match (25): a fingerprint of the shop equals one in `data/networks.yml`:
+Hard match (25): a fingerprint of the shop equals one in the operator's list
+(`VIGIE_NETWORKS_FILE`, format in [NETWORKS.md](NETWORKS.md)):
 
 - legal entity name or registration number from the notice;
-- RDAP registrant organisation, or salted hash of the registrant e-mail;
+- salted hash of the registrant e-mail;
 - contact e-mail domain when it differs from the shop domain;
 - `Shopify.shop` value (the underlying `*.myshopify.com` handle, present in the page source);
-- analytics / ad-pixel IDs.
+- advertising accounts the home page reports to: Meta pixel, TikTok pixel, Google Ads. Analytics
+  and tag-manager identifiers are left out: themes and apps ship their vendor's own.
+
+`vigie fingerprint <url>` prints these for one shop, as a list entry to complete.
+
+**Learned match (15, never a hard finding).** The list ships empty, so S11 would never fire on a
+fresh install. A server therefore remembers the shops its own rules found at high risk: for each,
+the SHA-256 digests of its *strong* fingerprints (registration numbers, registrant hash, Shopify
+store, advertising accounts; a company name or an e-mail domain is shared too easily), under a
+digest of the host. No readable value is stored. A later shop that shares one of them with
+*another* remembered shop is a hit, `shares_with_flagged_shop`. It weighs less than a curated
+match because one operator may run a bad shop and a decent one. A shop is remembered for 180 days
+after its last red verdict, and forgotten as soon as a check no longer finds it red. Only the
+rule-based verdict feeds the memory: a model never decides what the next shops are compared with.
+`VIGIE_LEARN_NETWORKS=off` turns it off. With neither a list nor anything remembered, S11 carries
+no weight.
 
 Soft match (5): heuristics only — "Prénom + Nom" domain on a young domain, Shopify theme name
 or language inconsistent with the shop's claimed origin, hreflang set spanning many unrelated

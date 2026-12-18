@@ -17,7 +17,7 @@ port 8080 directly.
 5. **Keep the hardening** from `docker-compose.yml`: read-only root filesystem, no capabilities,
    `no-new-privileges`, non-root user, memory and process limits. `/data` is the only writable path.
 6. **Create one token per person** (see [API.md](API.md)) and hand each over through a channel you trust.
-7. **Back up the volume** if you care about not re-issuing tokens. It holds token hashes and cached results;
+7. **Back up the volume** if you care about not re-issuing tokens. It holds token hashes, cached results and what the server learnt of the shops found at high risk;
    nothing about who checked what.
 
 ## Compose

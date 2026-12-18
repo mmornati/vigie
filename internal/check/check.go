@@ -3,6 +3,8 @@ package check
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
@@ -47,6 +49,19 @@ type Cache interface {
 	PutReport(ctx context.Context, domain string, report []byte, now time.Time, ttl time.Duration) error
 }
 
+// Memory is what a server remembers of the shops it found at high risk:
+// digests of their fingerprints, so that the next shop of the same operator
+// is recognised. Hosts and fingerprints are digests, never readable values.
+type Memory interface {
+	Flagged(ctx context.Context, host string, fingerprints []string, now time.Time) (shops int, known bool, err error)
+	Flag(ctx context.Context, host string, fingerprints []string, now time.Time, ttl time.Duration) error
+	Unflag(ctx context.Context, host string) error
+}
+
+// memoryTTL is how long a shop found at high risk is remembered without
+// being checked again.
+const memoryTTL = 180 * 24 * time.Hour
+
 // Cache lifetimes: a shop that could not be analysed is retried sooner.
 const (
 	cacheTTL        = 24 * time.Hour
@@ -79,6 +94,8 @@ type Checker struct {
 	Networks *networks.List
 	// Cache is optional.
 	Cache Cache
+	// Memory is optional: without it S11 only knows the curated list.
+	Memory Memory
 
 	// Decider and Extractor are the optional model layer (plan 4); nil turns
 	// a role off. They can only add reasons for suspicion.
@@ -133,6 +150,9 @@ type Report struct {
 	// Summary is a short notice written by a model from the findings above
 	// (never from page text); nil when there is none.
 	Summary *llm.Summary `json:"summary,omitempty"`
+	// Fingerprints are what could tie the shop to others. They are for the
+	// operator's `vigie fingerprint` only: never serialised, never cached.
+	Fingerprints networks.Fingerprints `json:"-"`
 }
 
 // Outcomes of a model role for one check.
@@ -248,8 +268,17 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	wg.Wait()
 
 	rep := &Report{Domain: ev.Domain, Host: host, Reachable: ev.Snapshot != nil, CheckedAt: ev.Now}
+	var strong []string
 	if ev.Snapshot != nil {
 		rep.Platform = ev.Snapshot.Platform
+		rep.Fingerprints = signals.Fingerprints(ev)
+		strong = rep.Fingerprints.Strong()
+		if c.Memory != nil {
+			// A memory that fails is a memory that knows nothing.
+			if shops, known, err := c.Memory.Flagged(ctx, digest(host), strong, ev.Now); err == nil {
+				ev.Flagged = &signals.FlaggedEvidence{Known: known, Shops: shops}
+			}
+		}
 	}
 	rep.Signals = signals.All(ev)
 	// Only the site's main host can be "established": a subdomain of a famous
@@ -267,6 +296,9 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return rep, nil
 	}
+	// The memory follows the rules alone: what a model adds afterwards
+	// never decides which shops the next ones are compared with.
+	c.remember(ctx, rep, strong)
 	modelled := ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil || c.Summariser != nil)
 	switch {
 	case !modelled:
@@ -441,6 +473,27 @@ func finalHost(home *netguard.Response, fallback string) string {
 		return hostKey(t.Host)
 	}
 	return fallback
+}
+
+// remember keeps the fingerprints of a shop found at high risk, and forgets
+// a shop that no longer is. A shop that could not be read changes nothing.
+func (c *Checker) remember(ctx context.Context, rep *Report, strong []string) {
+	if c.Memory == nil || !rep.Reachable {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	if rep.Verdict == scoring.Red && len(strong) > 0 {
+		_ = c.Memory.Flag(ctx, digest(rep.Host), strong, rep.CheckedAt, memoryTTL)
+		return
+	}
+	if rep.Verdict != scoring.Unknown {
+		_ = c.Memory.Unflag(ctx, digest(rep.Host))
+	}
+}
+
+func digest(s string) string {
+	sum := sha256.Sum256([]byte("host:" + s))
+	return hex.EncodeToString(sum[:])
 }
 
 func (c *Checker) cached(ctx context.Context, host string, now time.Time) *Report {

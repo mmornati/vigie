@@ -1,6 +1,8 @@
 package networks
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/mmornati/vigie/data"
@@ -57,5 +59,50 @@ func TestParseErrors(t *testing.T) {
 		if _, err := Parse([]byte(bad)); err == nil {
 			t.Errorf("%s: expected an error", bad)
 		}
+	}
+}
+
+func TestTrackersMatchAndEntryRoundTrips(t *testing.T) {
+	fp := Fingerprints{Company: "Example Trading B.V.", RegistrationNumbers: []string{"12345678"}, RegistrantHash: "abc",
+		EmailDomains: []string{"contact.example"}, MyShopify: "abc123-4d.myshopify.com", Trackers: []string{"meta:123456789012345"}}
+	entry := fp.Entry()
+	entry.ID = "example-network"
+	doc, err := json.Marshal(map[string]any{"version": 1, "networks": []Network{entry}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := Parse(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, kind := l.Match(Fingerprints{Trackers: []string{"META:123456789012345"}}); id != "example-network" || kind != "tracker" {
+		t.Errorf("got %q, %q", id, kind)
+	}
+	// An empty shop prints empty lists, not null.
+	if raw, _ := json.Marshal(Fingerprints{}.Entry()); strings.Contains(string(raw), "null") {
+		t.Errorf("got %s", raw)
+	}
+}
+
+func TestStrongFingerprintsAreDigests(t *testing.T) {
+	fp := Fingerprints{Company: "Example Trading B.V.", RegistrationNumbers: []string{"12345678", "12345678"}, EmailDomains: []string{"contact.example"},
+		MyShopify: "abc123-4d.myshopify.com", Trackers: []string{"meta:123456789012345"}}
+	strong := fp.Strong()
+	if len(strong) != 3 {
+		t.Fatalf("a number, a store and an account: got %d", len(strong))
+	}
+	for _, h := range strong {
+		if len(h) != 64 || strings.Contains(h, "12345678") {
+			t.Errorf("not a digest: %q", h)
+		}
+	}
+	// A name or an e-mail domain alone ties nobody to anybody.
+	if got := (Fingerprints{Company: "Example Trading B.V.", EmailDomains: []string{"contact.example"}}).Strong(); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+	// The same value under another kind is another fingerprint.
+	a, b := Fingerprints{MyShopify: "x"}.Strong(), Fingerprints{RegistrantHash: "x"}.Strong()
+	if a[0] == b[0] {
+		t.Error("kinds collide")
 	}
 }

@@ -2,9 +2,11 @@ package site
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -189,5 +191,26 @@ func TestCatalogueLink(t *testing.T) {
 	}
 	if got := catalogue(base, "example.com", links[:2]); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestTrackersAreAdvertisingAccountsOnly(t *testing.T) {
+	page := `<script>fbq('init', '123456789012345'); fbq("init","123456789012345"); fbq('init', '555');
+		ttq.load('C0ABCDEFGHIJ1234567K'); gtag('config', 'AW-1234567890'); gtag('config', 'G-ABCDEF1234');
+		</script><script src="https://www.googletagmanager.com/gtm.js?id=GTM-ABC123"></script>`
+	got := trackers(page)
+	want := []string{"meta:123456789012345", "tiktok:C0ABCDEFGHIJ1234567K", "googleads:AW-1234567890"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v", got)
+	}
+	if got := trackers(strings.Repeat(`fbq('init', '1234567890`+"12345'); ", 1)); len(got) != 1 {
+		t.Errorf("got %v", got)
+	}
+	var many strings.Builder
+	for i := 0; i < 50; i++ {
+		fmt.Fprintf(&many, "fbq('init', '1234567890%05d');", i)
+	}
+	if got := trackers(many.String()); len(got) != maxTrackers {
+		t.Errorf("kept %d", len(got))
 	}
 }

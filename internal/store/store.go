@@ -1,6 +1,7 @@
 // Package store persists what Vigie keeps between requests, in SQLite.
 // It stores a domain, a result and timestamps: never a client address, a
-// full URL, or which token asked about which domain (plan 5.6).
+// full URL, or which token asked about which domain (plan 5.6). Of the shops
+// found at high risk it keeps digests only (plan 3.6).
 package store
 
 import (
@@ -8,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mmornati/vigie/internal/auth"
@@ -33,6 +35,13 @@ CREATE TABLE IF NOT EXISTS tokens (
 	last_used_day TEXT NOT NULL DEFAULT '',
 	revoked_at    INTEGER
 ) STRICT;
+CREATE TABLE IF NOT EXISTS flagged (
+	fingerprint TEXT NOT NULL,
+	host        TEXT NOT NULL,
+	expires_at  INTEGER NOT NULL,
+	PRIMARY KEY (fingerprint, host)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS flagged_host ON flagged(host);
 `
 
 // Open opens (and creates if needed) the database at path. Use ":memory:"
@@ -148,4 +157,67 @@ func (s *Store) ListTokens(ctx context.Context) ([]auth.Record, error) {
 		out = append(out, rec)
 	}
 	return out, rows.Err()
+}
+
+// maxFingerprints bounds what one shop can add to, or ask of, the memory.
+const maxFingerprints = 16
+
+// Flag remembers the fingerprints of a shop found at high risk, for ttl. host
+// and fingerprints are digests: the table holds no readable value. What was
+// remembered of the same shop before is replaced.
+func (s *Store) Flag(ctx context.Context, host string, fingerprints []string, now time.Time, ttl time.Duration) error {
+	if len(fingerprints) > maxFingerprints {
+		fingerprints = fingerprints[:maxFingerprints]
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM flagged WHERE host = ? OR expires_at <= ?`, host, now.Unix()); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	for _, fp := range fingerprints {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO flagged(fingerprint, host, expires_at) VALUES(?, ?, ?)`,
+			fp, host, now.Add(ttl).Unix()); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	return nil
+}
+
+// Unflag forgets a shop that is no longer found at high risk.
+func (s *Store) Unflag(ctx context.Context, host string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM flagged WHERE host = ?`, host); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	return nil
+}
+
+// Flagged counts the other shops, found at high risk and not yet expired,
+// that share one of the fingerprints. known is false when nothing at all is
+// remembered: there is then nothing to compare a shop with.
+func (s *Store) Flagged(ctx context.Context, host string, fingerprints []string, now time.Time) (shops int, known bool, err error) {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM flagged WHERE expires_at > ? AND host != ?)`, now.Unix(), host).Scan(&known); err != nil {
+		return 0, false, fmt.Errorf("store: %w", err)
+	}
+	if !known || len(fingerprints) == 0 {
+		return 0, known, nil
+	}
+	if len(fingerprints) > maxFingerprints {
+		fingerprints = fingerprints[:maxFingerprints]
+	}
+	args := make([]any, 0, len(fingerprints)+2)
+	for _, fp := range fingerprints {
+		args = append(args, fp)
+	}
+	args = append(args, host, now.Unix())
+	q := `SELECT COUNT(DISTINCT host) FROM flagged WHERE fingerprint IN (?` + strings.Repeat(",?", len(fingerprints)-1) + `) AND host != ? AND expires_at > ?`
+	if err := s.db.QueryRowContext(ctx, q, args...).Scan(&shops); err != nil {
+		return 0, false, fmt.Errorf("store: %w", err)
+	}
+	return shops, true, nil
 }

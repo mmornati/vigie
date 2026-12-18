@@ -51,9 +51,20 @@ type Evidence struct {
 	Company  CompanyEvidence
 	Mail     MailEvidence
 	Networks *networks.List
+	// Flagged is what the server remembers of the shops it found at high
+	// risk; nil when it keeps no such memory.
+	Flagged *FlaggedEvidence
 	// Model is what the optional model layer answered. The zero value means
 	// "nothing": every signal then behaves exactly as without a model.
 	Model ModelEvidence
+}
+
+// FlaggedEvidence compares a shop with those the server found at high risk.
+type FlaggedEvidence struct {
+	// Known is true when at least one other shop is remembered.
+	Known bool
+	// Shops is how many of them share a strong fingerprint with this one.
+	Shops int
 }
 
 // ModelEvidence holds validated answers of the model layer. Each field can

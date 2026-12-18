@@ -34,6 +34,10 @@ type Config struct {
 	// History lets a check ask the Wayback Machine and the Certificate
 	// Transparency logs when a domain was first seen.
 	History bool
+	// LearnNetworks remembers digests of the fingerprints of the shops
+	// found at high risk, so that the next shop of the same operator is
+	// recognised (plan 3.6).
+	LearnNetworks bool
 	// NetworksFile replaces the bundled (empty) known-network list.
 	NetworksFile string
 	// SMTPProbe enables the SMTP dialogue of signal S7. It needs outbound
@@ -129,6 +133,13 @@ func FromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("VIGIE_TRUSTED_PROXIES: %w", err)
 	}
 	c.NetworksFile = os.Getenv("VIGIE_NETWORKS_FILE")
+	switch v := os.Getenv("VIGIE_LEARN_NETWORKS"); v {
+	case "", "on":
+		c.LearnNetworks = true
+	case "off":
+	default:
+		return Config{}, fmt.Errorf("VIGIE_LEARN_NETWORKS: must be \"on\" or \"off\"")
+	}
 	switch v := os.Getenv("VIGIE_HISTORY"); v {
 	case "", "on":
 		c.History = true

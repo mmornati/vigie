@@ -3,8 +3,11 @@
 package networks
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -17,6 +20,9 @@ type Network struct {
 	RegistrantHashes    []string `json:"registrant_hashes"`
 	EmailDomains        []string `json:"email_domains"`
 	MyShopify           []string `json:"myshopify"`
+	// Trackers are advertising account identifiers, as printed by
+	// `vigie fingerprint`: "meta:1234567890", "tiktok:…", "googleads:AW-…".
+	Trackers []string `json:"trackers,omitempty"`
 }
 
 // List is an indexed set of networks.
@@ -32,6 +38,60 @@ type Fingerprints struct {
 	RegistrantHash      string
 	EmailDomains        []string
 	MyShopify           string
+	// Trackers are the advertising accounts the home page reports to.
+	Trackers []string
+}
+
+// Entry is the shop's fingerprints as a list entry, ready to be completed
+// with an id and a source and pasted into a networks file.
+func (fp Fingerprints) Entry() Network {
+	n := Network{
+		ID: "", Source: "",
+		Companies:           []string{},
+		RegistrationNumbers: append([]string{}, fp.RegistrationNumbers...),
+		RegistrantHashes:    []string{},
+		EmailDomains:        append([]string{}, fp.EmailDomains...),
+		MyShopify:           []string{},
+		Trackers:            append([]string{}, fp.Trackers...),
+	}
+	if fp.Company != "" {
+		n.Companies = append(n.Companies, fp.Company)
+	}
+	if fp.RegistrantHash != "" {
+		n.RegistrantHashes = append(n.RegistrantHashes, fp.RegistrantHash)
+	}
+	if fp.MyShopify != "" {
+		n.MyShopify = append(n.MyShopify, fp.MyShopify)
+	}
+	return n
+}
+
+// Strong returns the fingerprints that only one operator can hold, each as
+// the SHA-256 of "kind:value": a company number, the domain holder, the
+// Shopify store behind the domain, an advertising account. A company name
+// or an e-mail domain is shared too easily to be one. The digests are what
+// a server remembers of a shop it found at high risk: it can recognise the
+// value again without keeping it.
+func (fp Fingerprints) Strong() []string {
+	seen := map[string]bool{}
+	add := func(kind string, values ...string) {
+		for _, v := range values {
+			if v = normalize(v); v != "" {
+				sum := sha256.Sum256([]byte(kind + ":" + v))
+				seen[hex.EncodeToString(sum[:])] = true
+			}
+		}
+	}
+	add("number", fp.RegistrationNumbers...)
+	add("registrant", fp.RegistrantHash)
+	add("myshopify", fp.MyShopify)
+	add("tracker", fp.Trackers...)
+	out := make([]string, 0, len(seen))
+	for h := range seen {
+		out = append(out, h)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Parse loads a list document.
@@ -63,6 +123,7 @@ func Parse(doc []byte) (*List, error) {
 		add("registrant", n.RegistrantHashes)
 		add("email", n.EmailDomains)
 		add("myshopify", n.MyShopify)
+		add("tracker", n.Trackers)
 	}
 	return l, nil
 }
@@ -96,6 +157,7 @@ func (l *List) Match(fp Fingerprints) (id, kind string) {
 	_ = try("number", fp.RegistrationNumbers...) ||
 		try("registrant", fp.RegistrantHash) ||
 		try("myshopify", fp.MyShopify) ||
+		try("tracker", fp.Trackers...) ||
 		try("company", fp.Company) ||
 		try("email", fp.EmailDomains...)
 	return id, kind

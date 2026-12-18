@@ -92,6 +92,7 @@ var messages = map[string]pair{
 	// S11
 	"known_network":            {"La boutique partage une empreinte avec un réseau connu ({matched_on}).", "The shop shares a fingerprint with a known network ({matched_on})."},
 	"young_multi_country_shop": {"Site récent déjà décliné en {languages} langues.", "Recent site already available in {languages} languages."},
+	"shares_with_flagged_shop": {"Partage un identifiant avec {shops} autre(s) boutique(s) que ce serveur a classée(s) à risque élevé.", "Shares an identifier with {shops} other shop(s) this server found at high risk."},
 	"no_known_network":         {"Aucun réseau connu ne correspond.", "No known network matches."},
 	"no_network_list":          {"Aucune liste de réseaux connus n'est configurée.", "No list of known networks is configured."},
 	// S13
@@ -121,6 +122,7 @@ var keywords = map[string]pair{
 	"mediator":            {"médiateur de la consommation", "consumer mediator"},
 	"registrant":          {"titulaire du domaine", "domain holder"},
 	"myshopify":           {"boutique Shopify", "Shopify store"},
+	"tracker":             {"compte publicitaire", "advertising account"},
 	"company":             {"nom de société", "company name"},
 	"email":               {"domaine e-mail", "e-mail domain"},
 }

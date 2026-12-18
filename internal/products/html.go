@@ -27,6 +27,14 @@ var (
 // wrapper around a whole listing.
 const maxAmountsPerProduct = 4
 
+// Bounds on the work one page can cost. A page nests "price" wrappers at
+// will, and each one is searched: the node budget caps the total, however
+// the page is built.
+const (
+	maxHTMLProducts = 500
+	maxHTMLNodes    = 400_000
+)
+
 type amount struct {
 	value     float64
 	reference bool
@@ -40,8 +48,12 @@ func ParseHTML(body []byte) Stats {
 		return Stats{Source: "html"}
 	}
 	b := builder{source: "html"}
+	budget, products := maxHTMLNodes, 0
 	var visit func(n *html.Node)
 	visit = func(n *html.Node) {
+		if budget--; budget < 0 || products >= maxHTMLProducts {
+			return
+		}
 		if n.Type == html.ElementNode {
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Template, atom.Noscript:
@@ -49,10 +61,11 @@ func ParseHTML(body []byte) Stats {
 			}
 			if strings.Contains(strings.ToLower(attrOf(n, "class")), "price") {
 				var found []amount
-				amounts(n, false, &found)
+				amounts(n, false, &found, &budget)
 				if len(found) >= 1 && len(found) <= maxAmountsPerProduct {
 					if price, ref, ok := priceOf(found); ok {
 						b.add(price, ref, time.Time{})
+						products++
 					}
 					return
 				}
@@ -67,8 +80,13 @@ func ParseHTML(body []byte) Stats {
 }
 
 // amounts collects the money amounts under n. reference is true inside a
-// struck-through element or one whose class names the former price.
-func amounts(n *html.Node, reference bool, out *[]amount) {
+// struck-through element or one whose class names the former price. It
+// stops as soon as there are too many for one product, or when the page's
+// node budget is spent.
+func amounts(n *html.Node, reference bool, out *[]amount, budget *int) {
+	if *budget--; *budget < 0 || len(*out) > maxAmountsPerProduct {
+		return
+	}
 	if n.Type == html.TextNode {
 		for _, m := range reAmount.FindAllStringSubmatch(n.Data, 8) {
 			raw := m[1]
@@ -93,7 +111,7 @@ func amounts(n *html.Node, reference bool, out *[]amount) {
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		amounts(c, reference, out)
+		amounts(c, reference, out, budget)
 	}
 }
 

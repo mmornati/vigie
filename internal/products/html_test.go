@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mmornati/vigie/internal/netguard"
 )
@@ -109,5 +110,29 @@ func TestCollectFallsBackOnPrintedPrices(t *testing.T) {
 	}
 	if _, err := Collect(context.Background(), get, "https://shop.example.com", "", Listing{Home: []byte("<p>Bienvenue</p>")}); err != ErrUnavailable {
 		t.Errorf("no price anywhere: %v", err)
+	}
+}
+
+// Wrappers named "price" nested hundreds deep around a long text must not
+// make the reader search the same text once per wrapper without limit.
+func TestParseHTMLWorkIsBounded(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 400; i++ {
+		b.WriteString(`<div class="price">`)
+	}
+	for i := 0; i < 20000; i++ {
+		b.WriteString(`<i>x</i>`)
+	}
+	start := time.Now()
+	ParseHTML([]byte(b.String()))
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+	var many strings.Builder
+	for i := 0; i < 2000; i++ {
+		many.WriteString(card("", "9,00 €"))
+	}
+	if st := ParseHTML([]byte(many.String())); st.Sampled != maxHTMLProducts {
+		t.Errorf("sampled %d", st.Sampled)
 	}
 }

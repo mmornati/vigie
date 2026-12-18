@@ -48,6 +48,14 @@ type API struct {
 	TrustedProxies []netip.Prefix
 	// Now is the clock; defaults to time.Now.
 	Now func() time.Time
+	// Counter, when set, counts answers per day and verdict. It is never
+	// told a site, a token or an address.
+	Counter Counter
+}
+
+// Counter adds one to a named count of a day ("2006-01-02").
+type Counter interface {
+	Count(ctx context.Context, day, name string) error
 }
 
 type api struct {
@@ -76,6 +84,8 @@ func newAPI(a API) *api {
 type checkRequest struct {
 	URL  string `json:"url"`
 	Lang string `json:"lang"`
+	// Refresh reads the site again instead of answering from the cache.
+	Refresh bool `json:"refresh"`
 }
 
 type signalView struct {
@@ -202,17 +212,35 @@ func (a *api) handleCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rep, err := a.Checker.Check(r.Context(), req.URL)
+	ctx := r.Context()
+	if req.Refresh {
+		ctx = check.WithRefresh(ctx)
+	}
+	rep, err := a.Checker.Check(ctx, req.URL)
 	if err != nil {
 		// The reason is not echoed: it could describe the server's network.
 		writeError(w, http.StatusBadRequest, "url_refused")
 		return
 	}
+	a.count(r.Context(), now, rep)
 	lang := i18n.Lang(req.Lang)
 	if req.Lang == "" {
 		lang = i18n.Lang(r.Header.Get("Accept-Language"))
 	}
 	writeJSON(w, http.StatusOK, view(rep, lang))
+}
+
+// count records that an answer was given: how many, of which verdict, how
+// many from the cache. A failure to count never fails the answer.
+func (a *api) count(ctx context.Context, now time.Time, rep *check.Report) {
+	if a.Counter == nil {
+		return
+	}
+	ctx, day := context.WithoutCancel(ctx), now.UTC().Format("2006-01-02")
+	_ = a.Counter.Count(ctx, day, "verdict."+string(rep.Verdict))
+	if rep.Cached {
+		_ = a.Counter.Count(ctx, day, "cached")
+	}
 }
 
 func view(rep *check.Report, lang string) checkResponse {

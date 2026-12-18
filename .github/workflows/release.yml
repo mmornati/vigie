@@ -1,0 +1,71 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the files of the release, publishes the
+# container image and creates the GitHub release. Nothing here deploys.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release and attach its files
+      packages: write # push the image to ghcr.io
+    env:
+      TAG: ${{ github.ref_name }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: The tag is a commit of main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Tests
+        run: |
+          go test -count=1 ./...
+          node --test extension/tests/lib.test.mjs
+      - name: Binaries, extension, checksums
+        run: ./scripts/release.sh "$TAG" dist
+      - name: Images for amd64 and arm64
+        run: |
+          for arch in amd64 arm64; do
+            docker build --platform "linux/$arch" --build-arg VERSION="$TAG" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.version=${TAG#v}" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$IMAGE:${TAG#v}-$arch" .
+          done
+      - name: Smoke test (read-only, no capabilities, non-root)
+        run: ./scripts/smoke.sh "$IMAGE:${TAG#v}-amd64"
+      - name: Publish the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${TAG#v}-amd64"
+          docker push "$IMAGE:${TAG#v}-arm64"
+          docker buildx imagetools create -t "$IMAGE:${TAG#v}" -t "$IMAGE:latest" \
+            "$IMAGE:${TAG#v}-amd64" "$IMAGE:${TAG#v}-arm64"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "Vigie $TAG" --generate-notes
+          fi

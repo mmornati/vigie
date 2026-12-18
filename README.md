@@ -116,6 +116,7 @@ go build -o vigie ./cmd/vigie
 ```
 
 The report gives the verdict, the score, the share of checks that could be run, and one line per signal.
+Binaries for Linux and macOS are attached to each [release](https://github.com/mmornati/vigie/releases).
 `-json` prints the raw report. Prebuilt binaries are attached to each
 [release](https://github.com/mmornati/vigie/releases).
 
@@ -170,6 +171,8 @@ OpenRouter. `vigie eval` measures a model on the repository's fixtures before yo
 |---|---|
 | `cmd/`, `internal/` | The Go service and command line: checks, scoring, API (one static binary) |
 | `extension/` | The browser extension |
+| `testdata/fixtures/` | Invented shops the verdicts are measured on (`vigie eval`) |
+| `scripts/` | Smoke test of the image, data updates, release build |
 | `shortcuts/` | Generator of the iOS shortcut |
 | `docs/` | Documentation, published with the site |
 | `site/` | Landing page, narrated video and workflow diagram |

@@ -26,6 +26,21 @@ port 8080 directly.
 VIGIE_DENY_IPS="203.0.113.10,2001:db8::10" VIGIE_TRUSTED_PROXIES="172.18.0.0/16" docker compose up -d --build
 ```
 
+This builds the image from the sources you cloned. Each release also publishes one, for amd64 and arm64:
+`ghcr.io/mmornati/vigie:<version>` (and `:latest`). To use it, replace `build: .` and `image: vigie:local`
+in `docker-compose.yml` by `image: ghcr.io/mmornati/vigie:<version>`, and drop `--build`. Pin a version:
+you then decide when the server changes.
+
+## Updating
+
+Read the notes of the [release](https://github.com/mmornati/vigie/releases), then pull the sources or
+change the image version, and run the Compose command again. The database is upgraded in place. Cached
+results of the previous version are served until they expire, a day at most; `vigie check -refresh <url>`
+or the extension's **Check again** replaces one at once.
+
+`docker compose exec vigie /vigie stats` prints how many answers the server gave, by verdict
+(see [API.md](API.md#usage-figures)).
+
 ## Coolify / Traefik
 
 Deploy the repository as a *Docker Compose* application. Set the variables above in the application's

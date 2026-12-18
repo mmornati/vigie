@@ -11,11 +11,16 @@ One click on the toolbar button asks your Vigie server about the shop in the cur
 - The token is stored on this device (not synchronised) and is sent only to that server, over HTTPS, never
   across a redirect.
 - Everything displayed is written as plain text.
+- The server keeps an answer for a day. The popup says when the site was read, and **Check again** asks for
+  a new analysis when the answer came from that memory.
 
 ## Install (unpacked)
 
+Take this folder, or `vigie-extension-<version>.zip` from a
+[release](https://github.com/mmornati/vigie/releases), unzipped.
+
 **Chrome, Edge, Brave** — open `chrome://extensions`, enable *Developer mode*, choose *Load unpacked* and
-select this `extension/` folder.
+select the folder.
 
 **Firefox** (128 or later) — open `about:debugging#/runtime/this-firefox`, choose *Load Temporary Add-on* and
 select `extension/manifest.json`. A temporary add-on is removed when Firefox closes; a permanent install needs
@@ -26,8 +31,9 @@ accept the permission request for that server.
 
 ## Safari (macOS)
 
-A build for macOS 12 or later is attached to each [release](https://github.com/mmornati/vigie/releases)
-as `Vigie-Safari-<version>-macos.zip`. It is signed locally only: no Apple developer certificate, not
+A build for macOS 12 or later is attached to some [releases](https://github.com/mmornati/vigie/releases)
+as `Vigie-Safari-<version>-macos.zip` (it is made by hand with Xcode, not by the release workflow; the one
+of v0.1.0 has no **Check again** button). It is signed locally only: no Apple developer certificate, not
 notarised.
 
 1. Unzip, move `Vigie.app` to Applications, then right-click it and choose *Open*.

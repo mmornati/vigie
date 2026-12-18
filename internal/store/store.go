@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS flagged (
 	PRIMARY KEY (fingerprint, host)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS flagged_host ON flagged(host);
+CREATE TABLE IF NOT EXISTS counters (
+	day  TEXT NOT NULL,
+	name TEXT NOT NULL,
+	n    INTEGER NOT NULL,
+	PRIMARY KEY (day, name)
+) STRICT, WITHOUT ROWID;
 `
 
 // Open opens (and creates if needed) the database at path. Use ":memory:"
@@ -220,4 +226,47 @@ func (s *Store) Flagged(ctx context.Context, host string, fingerprints []string,
 		return 0, false, fmt.Errorf("store: %w", err)
 	}
 	return shops, true, nil
+}
+
+// countersKept is how long daily counts are kept.
+const countersKept = 400
+
+// Count adds one to the count called name for day ("2006-01-02"). Counts
+// say how many answers of each kind were given: never for which site, nor
+// to whom.
+func (s *Store) Count(ctx context.Context, day, name string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO counters(day, name, n) VALUES(?, ?, 1) ON CONFLICT(day, name) DO UPDATE SET n = n + 1`, day, name); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if t, err := time.Parse("2006-01-02", day); err == nil {
+		_, _ = s.db.ExecContext(ctx, `DELETE FROM counters WHERE day < ?`, t.AddDate(0, 0, -countersKept).Format("2006-01-02"))
+	}
+	return nil
+}
+
+// Counts returns the totals per name from day since on, and the number of
+// shops currently remembered as found at high risk.
+func (s *Store) Counts(ctx context.Context, since string, now time.Time) (totals map[string]int, remembered int, err error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT name, SUM(n) FROM counters WHERE day >= ? GROUP BY name`, since)
+	if err != nil {
+		return nil, 0, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	totals = map[string]int{}
+	for rows.Next() {
+		var name string
+		var n int
+		if err := rows.Scan(&name, &n); err != nil {
+			return nil, 0, fmt.Errorf("store: %w", err)
+		}
+		totals[name] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("store: %w", err)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT host) FROM flagged WHERE expires_at > ?`, now.Unix()).Scan(&remembered); err != nil {
+		return nil, 0, fmt.Errorf("store: %w", err)
+	}
+	return totals, remembered, nil
 }

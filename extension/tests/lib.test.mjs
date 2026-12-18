@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { errorKey, normalizeServer, originOf, parseReport, pickLang, sortSignals, t, tokenToSave, validToken } from "../lib.js";
+import { ageOf, errorKey, normalizeServer, originOf, parseReport, pickLang, sortSignals, t, tokenToSave, validToken } from "../lib.js";
 
 const dir = new URL("../", import.meta.url);
 const read = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -126,4 +126,32 @@ test("a saved token is never reused for a different server", () => {
   const src = read("options.js");
   assert.ok(src.includes("tokenToSave(typed, saved, server.origin)"));
   assert.ok(!src.includes("|| saved.token"));
+});
+
+test("the age of a cached answer is shown, never trusted", () => {
+  const r = parseReport({ verdict: "red", cached: true, checked_at: "2026-12-09T08:00:00Z" });
+  assert.equal(r.cached, true);
+  assert.equal(r.checkedAt, Date.parse("2026-12-09T08:00:00Z"));
+  for (const bad of [undefined, 12, "yesterday", { html: "<b>" }, "x".repeat(100)]) {
+    assert.equal(parseReport({ verdict: "red", checked_at: bad }).checkedAt, null, String(bad));
+  }
+  assert.equal(parseReport({ verdict: "red", cached: "true" }).cached, false);
+
+  const at = Date.parse("2026-12-09T08:00:00Z");
+  const after = (minutes) => ageOf(at, at + minutes * 60000);
+  assert.deepEqual(after(0), { key: "ageNow", n: 0 });
+  assert.deepEqual(after(-5), { key: "ageNow", n: 0 }, "a clock that disagrees is not an error");
+  assert.deepEqual(after(17), { key: "ageMinutes", n: 17 });
+  assert.deepEqual(after(60 * 5 + 20), { key: "ageHours", n: 5 });
+  assert.deepEqual(after(60 * 24 * 3), { key: "ageDays", n: 3 });
+  assert.equal(ageOf(null, at), null);
+  assert.equal(t("fr", "ageHours", 5), "Analysé il y a 5 h.");
+  assert.equal(t("en", "ageDays", 3), "Checked 3 days ago.");
+  assert.equal(t("en", "ageDays", "<b>"), "Checked {n} days ago.");
+});
+
+test("the popup can ask for a fresh analysis, and only then", () => {
+  const popup = read("popup.js");
+  assert.match(popup, /refresh \? \{ url: origin, lang, refresh: true \} : \{ url: origin, lang \}/);
+  assert.match(read("popup.html"), /<button id="recheck" type="button" hidden>/);
 });

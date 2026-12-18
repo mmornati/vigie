@@ -708,3 +708,24 @@ func TestABorrowedCompanyNumberCostsItsOwnerLittle(t *testing.T) {
 		t.Errorf("the owner of the number: %s, %d", rep.Verdict, rep.Score)
 	}
 }
+
+func TestRefreshReadsTheSiteAgainAndReplacesTheCache(t *testing.T) {
+	web := shellNL()
+	c := newChecker(t, web)
+	cache := &memCache{data: map[string][]byte{}, ttl: map[string]time.Duration{}}
+	c.Cache = cache
+	if _, err := c.Check(context.Background(), "boutique-fixture.fr"); err != nil {
+		t.Fatal(err)
+	}
+	n := len(web.asked)
+	c.Now = func() time.Time { return time.Date(2026, 12, 9, 13, 0, 0, 0, time.UTC) }
+	again, err := c.Check(WithRefresh(context.Background()), "boutique-fixture.fr")
+	if err != nil || again.Cached || len(web.asked) == n {
+		t.Fatalf("a refresh must read the site: cached=%v, %d new requests, %v", again.Cached, len(web.asked)-n, err)
+	}
+	// The next ordinary check is served the new report.
+	next, err := c.Check(context.Background(), "boutique-fixture.fr")
+	if err != nil || !next.Cached || !next.CheckedAt.Equal(again.CheckedAt) {
+		t.Errorf("next: cached=%v, checked at %v, want %v", next.Cached, next.CheckedAt, again.CheckedAt)
+	}
+}

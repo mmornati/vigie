@@ -129,3 +129,31 @@ func TestFlaggedShopsAreRecognisedByOthersOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCountersAddUpPerDayAndName(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx, now := context.Background(), time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	for _, c := range [][2]string{{"2026-12-09", "verdict.red"}, {"2026-12-09", "verdict.red"}, {"2026-12-08", "verdict.red"},
+		{"2026-12-09", "cached"}, {"2026-11-01", "verdict.green"}} {
+		if err := s.Count(ctx, c[0], c[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = s.Flag(ctx, "host-a", []string{"fp1", "fp2"}, now, time.Hour)
+	totals, remembered, err := s.Counts(ctx, "2026-12-08", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totals["verdict.red"] != 3 || totals["cached"] != 1 || totals["verdict.green"] != 0 || remembered != 1 {
+		t.Errorf("got %v, %d remembered", totals, remembered)
+	}
+	// Old days are dropped as new ones are counted.
+	_ = s.Count(ctx, "2028-06-01", "verdict.red")
+	if totals, _, _ = s.Counts(ctx, "2000-01-01", now); totals["verdict.green"] != 0 || totals["verdict.red"] != 1 {
+		t.Errorf("after pruning: %v", totals)
+	}
+}

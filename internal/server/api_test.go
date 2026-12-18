@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -31,14 +33,19 @@ func (f fakeVerifier) Verify(_ context.Context, plaintext string) (string, bool)
 }
 
 type fakeChecker struct {
-	calls   atomic.Int32
-	running atomic.Int32
-	peak    atomic.Int32
-	delay   time.Duration
+	refreshes atomic.Int32
+	cached    bool
+	calls     atomic.Int32
+	running   atomic.Int32
+	peak      atomic.Int32
+	delay     time.Duration
 }
 
 func (f *fakeChecker) Check(ctx context.Context, rawURL string) (*check.Report, error) {
 	f.calls.Add(1)
+	if check.Refreshing(ctx) {
+		f.refreshes.Add(1)
+	}
 	n := f.running.Add(1)
 	defer f.running.Add(-1)
 	for {
@@ -57,13 +64,14 @@ func (f *fakeChecker) Check(ctx context.Context, rawURL string) (*check.Report, 
 	if err != nil {
 		return nil, err
 	}
-	return &check.Report{Domain: t.Domain, Host: t.Host, Reachable: true, Verdict: "red", Score: 20, Coverage: 80,
+	return &check.Report{Domain: t.Domain, Host: t.Host, Reachable: true, Verdict: "red", Score: 20, Coverage: 80, Cached: f.cached && !check.Refreshing(ctx),
 		Signals: []signals.Result{{ID: "S1", State: signals.Hit, Penalty: 20, Code: "domain_age_lt_6m", Params: map[string]any{"months": 4}}}}, nil
 }
 
 type harness struct {
 	h       http.Handler
 	checker *fakeChecker
+	counter *fakeCounter
 	logs    *bytes.Buffer
 	now     *time.Time
 }
@@ -71,11 +79,12 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	now := time.Unix(1_800_000_000, 0)
-	hn := &harness{checker: &fakeChecker{}, logs: &bytes.Buffer{}, now: &now}
+	hn := &harness{checker: &fakeChecker{}, counter: &fakeCounter{counts: map[string]int{}}, logs: &bytes.Buffer{}, now: &now}
 	api := &API{
 		Checker:  hn.checker,
 		Verifier: fakeVerifier{tokens: map[string]string{goodToken: "0a1b2c3d", goodToken[:len(goodToken)-1] + "B": "0b0b0b0b"}},
 		Now:      func() time.Time { return *hn.now },
+		Counter:  hn.counter,
 	}
 	hn.h = New(config.Config{CheckDeadline: time.Second}, slog.New(slog.NewJSONHandler(&lockedWriter{w: hn.logs}, nil)), api).Handler()
 	return hn
@@ -384,5 +393,68 @@ func TestPlainText(t *testing.T) {
 	}
 	if got := plainText(checkResponse{Domain: "a.fr", VerdictLabel: "No worrying signal", Score: 100, Coverage: 80}, "en"); got != "No worrying signal — a.fr\nScore 100/100 · 80 % of checks could be run" {
 		t.Fatalf("plainText en: %q", got)
+	}
+}
+
+type fakeCounter struct {
+	mu     sync.Mutex
+	counts map[string]int
+	fail   bool
+}
+
+func (f *fakeCounter) Count(_ context.Context, day, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return errors.New("database is locked")
+	}
+	f.counts[day+" "+name]++
+	return nil
+}
+
+func TestRefreshIsAskedOnlyWhenTheClientSaysSo(t *testing.T) {
+	hn := newHarness(t)
+	hn.checker.cached = true
+	var out checkResponse
+	rec := hn.post(`{"url":"https://shop.example.com/"}`, bearer(goodToken))
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != http.StatusOK || !out.Cached || hn.checker.refreshes.Load() != 0 {
+		t.Fatalf("ordinary check: %d, cached=%v, refreshes=%d", rec.Code, out.Cached, hn.checker.refreshes.Load())
+	}
+	rec = hn.post(`{"url":"https://shop.example.com/","refresh":true}`, bearer(goodToken))
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != http.StatusOK || out.Cached || hn.checker.refreshes.Load() != 1 {
+		t.Errorf("refresh: %d, cached=%v, refreshes=%d", rec.Code, out.Cached, hn.checker.refreshes.Load())
+	}
+	// Not a boolean: refused like any malformed body.
+	if rec = hn.post(`{"url":"https://shop.example.com/","refresh":"yes"}`, bearer(goodToken)); rec.Code != http.StatusBadRequest {
+		t.Errorf("status %d", rec.Code)
+	}
+	// A refresh is a check like another for the hourly limit.
+	for i := 0; i < checksPerTokenPerHour; i++ {
+		rec = hn.post(`{"url":"https://shop.example.com/","refresh":true}`, bearer(goodToken))
+	}
+	if rec.Code != http.StatusTooManyRequests {
+		t.Errorf("status %d after the limit", rec.Code)
+	}
+}
+
+func TestAnswersAreCountedWithoutSiteOrPerson(t *testing.T) {
+	hn := newHarness(t)
+	counter := hn.counter
+	hn.post(`{"url":"https://shop.example.com/"}`, bearer(goodToken))
+	hn.checker.cached = true
+	hn.post(`{"url":"https://other.example.org/"}`, bearer(goodToken))
+	hn.post(`{"url":"not a url"}`, bearer(goodToken))
+	hn.post(`{"url":"https://shop.example.com/"}`, bearer("vg_00000000_nope"))
+	day := hn.now.UTC().Format("2006-01-02")
+	want := map[string]int{day + " verdict.red": 2, day + " cached": 1}
+	if !reflect.DeepEqual(counter.counts, want) {
+		t.Errorf("got %v, want %v", counter.counts, want)
+	}
+	// A counter that fails never fails an answer.
+	counter.fail = true
+	if rec := hn.post(`{"url":"https://shop.example.com/"}`, bearer(goodToken)); rec.Code != http.StatusOK {
+		t.Errorf("status %d", rec.Code)
 	}
 }

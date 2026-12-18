@@ -120,6 +120,16 @@ shortcuts sign --mode anyone --input build/Vigie-fr.shortcut --output site/short
 Do the same for `en`. `preview()` in that file builds the answer page for a sample answer, to check it in
 a browser without a phone.
 
+## Releasing
+
+For maintainers. A release is a tag on `main`:
+
+1. Set the same version in `extension/manifest.json` (the release script refuses a mismatch).
+2. `scripts/release.sh vX.Y.Z /tmp/dist` builds the files locally, to see them before anything is public.
+3. Tag `vX.Y.Z` and push the tag. The *Release* workflow tests, builds, publishes the image to
+   `ghcr.io/mmornati/vigie` and creates the GitHub release with generated notes: rewrite them for people
+   who run a server.
+
 ## Licence
 
 Vigie is released under the [MIT licence](LICENSE). By contributing, you agree that your contribution is

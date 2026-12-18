@@ -99,6 +99,13 @@ func unknown(id string, weight int, code string) Result {
 	return Result{ID: id, State: Unknown, Weight: weight, Code: code}
 }
 
+// notApplicable is a signal that has nothing to say about this shop. It
+// carries no weight: it neither lowers the coverage, as an unknown would,
+// nor counts as something that was checked and found fine.
+func notApplicable(id, code string) Result {
+	return Result{ID: id, State: Clear, Code: code}
+}
+
 // DomainAge is S1: recently registered domains.
 func DomainAge(ev Evidence) Result {
 	const id, weight = "S1", 30
@@ -139,7 +146,7 @@ func DeceptiveLocality(ev Evidence) Result {
 		if ev.Snapshot == nil {
 			return unknown(id, weight, "presentation_unknown")
 		}
-		return clear(id, weight, "not_french_presentation")
+		return notApplicable(id, "not_french_presentation")
 	}
 	country, source := ev.Legal.Country, "legal_notice"
 	if country == "" && ev.RDAP != nil && ev.RDAP.Registrant != nil {

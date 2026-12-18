@@ -74,6 +74,7 @@ var messages = map[string]pair{
 	"returns_impractical":     {"Les conditions de retour rendent un remboursement difficile ({reasons}).", "The return conditions make a refund difficult ({reasons})."},
 	"returns_policy_ok":       {"Les conditions de retour paraissent normales.", "The return conditions look normal."},
 	"no_returns_policy_found": {"Aucune politique de retour n'a été trouvée.", "No returns policy was found."},
+	"language_not_supported":  {"Cette page est dans une langue que Vigie ne sait pas encore analyser.", "This page is in a language Vigie cannot analyse yet."},
 	// S9
 	"ships_from_asia":          {"Les articles sont expédiés depuis l'Asie.", "Items are shipped from Asia."},
 	"ships_from_outside_eu":    {"Des commandes peuvent être expédiées depuis l'extérieur de l'Union européenne.", "Orders may be shipped from outside the European Union."},

@@ -27,7 +27,13 @@ func TestEvaluate(t *testing.T) {
 		score       int
 	}{
 		{"all clear", []signals.Result{c("S1", 30), c("S5", 20), c("S13", 25)}, true, false, Green, 100},
-		{"young honest shop", []signals.Result{h("S1", 30, 30), c("S5", 20), c("S13", 25), c("S7", 30)}, true, false, Green, 70},
+		{"one hard finding is never green", []signals.Result{h("S1", 30, 30), c("S5", 20), c("S13", 25), c("S7", 30)}, true, false, Orange, 70},
+		{"a ceased company is never green", []signals.Result{h("S3", 25, 25), c("S1", 30), c("S13", 25), c("S7", 30)}, true, false, Orange, 75},
+		{"a false origin claim is a hard finding", []signals.Result{h("S2", 20, 20), h("S1", 30, 20), c("S13", 25), c("S7", 30)}, true, false, Red, 60},
+		{"a foreign entity without an origin claim is not", []signals.Result{h("S2", 20, 15), c("S1", 30), c("S13", 25), c("S7", 30)}, true, false, Green, 85},
+		{"a score of 40 is red", []signals.Result{h("S5", 20, 20), h("S8", 15, 15), h("S10", 15, 15), h("S9", 10, 10), c("S1", 30)}, true, false, Red, 40},
+		{"nothing wrong in too little is not green", []signals.Result{c("S1", 30), c("S13", 25), u("S5", 20), u("S7", 30)}, true, false, Unknown, 100},
+		{"green needs six tenths of the weight", []signals.Result{c("S1", 30), c("S13", 25), c("S8", 15), u("S5", 20), u("S3", 25)}, true, false, Green, 100},
 		{"one moderate issue", []signals.Result{h("S5", 20, 20), h("S8", 15, 15), c("S1", 30), c("S13", 25)}, true, false, Orange, 65},
 		{"score below 40", []signals.Result{h("S5", 20, 20), h("S8", 15, 15), h("S10", 15, 15), h("S2", 20, 15), c("S1", 30)}, true, false, Red, 35},
 		{"two strong signals beat a decent score", []signals.Result{h("S1", 30, 20), h("S13", 25, 25), c("S5", 20), c("S7", 30)}, true, false, Red, 55},

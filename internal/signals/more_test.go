@@ -163,14 +163,14 @@ func TestKnownNetwork(t *testing.T) {
 	expect(t, "number", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{KVK: []string{"12345678"}}}), Hit, "known_network", 25)
 	expect(t, "shared mailbox domain", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{Emails: []string{"a@hub.example"}}}), Hit, "known_network", 25)
 	expect(t, "no match", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s, Networks: list, Legal: legal.Facts{Emails: []string{"a@shop.fr"}}}), Clear, "no_known_network", 0)
-	expect(t, "no list", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s}), Unknown, "no_network_list", 0)
+	expect(t, "no list", KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s}), Clear, "no_network_list", 0)
 
 	multi := pages(map[site.Kind]string{site.Home: "x"})
 	multi.Hreflangs = []string{"fr", "fr-BE", "da", "pl", "x-default"}
 	young := &rdap.Info{Registered: now.AddDate(0, -4, 0)}
 	expect(t, "young multi-country", KnownNetwork(Evidence{Now: now, Domain: "shop.fr", Snapshot: multi, RDAP: young}), Hit, "young_multi_country_shop", 5)
 	oldShop := &rdap.Info{Registered: now.AddDate(-8, 0, 0)}
-	expect(t, "old multi-country", KnownNetwork(Evidence{Now: now, Domain: "shop.fr", Snapshot: multi, RDAP: oldShop}), Unknown, "no_network_list", 0)
+	expect(t, "old multi-country", KnownNetwork(Evidence{Now: now, Domain: "shop.fr", Snapshot: multi, RDAP: oldShop}), Clear, "no_network_list", 0)
 }
 
 func TestCatalogueFreshness(t *testing.T) {
@@ -237,4 +237,40 @@ func TestMergeLetsAModelOnlyAddSuspicion(t *testing.T) {
 	if out := Merge(base, enriched[:2], nil); out[1].State != Clear {
 		t.Error("mismatched lists must leave the rule-based results")
 	}
+}
+
+// With no list, S11 has nothing to say: it must not weigh on the coverage,
+// either way.
+func TestSignalsWithNothingToSayCarryNoWeight(t *testing.T) {
+	s := pages(map[site.Kind]string{site.Home: "x"})
+	if r := KnownNetwork(Evidence{Domain: "shop.fr", Snapshot: s}); r.Weight != 0 {
+		t.Errorf("S11 without a list: weight %d", r.Weight)
+	}
+	if r := DeceptiveLocality(Evidence{Domain: "shop.de", Snapshot: s}); r.Weight != 0 || r.Code != "not_french_presentation" {
+		t.Errorf("S2 on a shop that is not presented as French: %+v", r)
+	}
+}
+
+// In a language the patterns do not know, finding nothing is not a finding.
+func TestUnreadLanguagesAreUnknownNotClear(t *testing.T) {
+	german := "Sie können Ihre Bestellung innerhalb von vierzehn Tagen zurückgeben. Die Rücksendeadresse wird Ihnen von unserem Kundendienst mitgeteilt und die Ware ist nicht gebraucht."
+	s := pages(map[site.Kind]string{site.Home: "Nach dreißig Jahren schließen wir unser Geschäft für immer und alles ist reduziert, nur für Sie und nicht mehr lange.",
+		site.Returns: german, site.Shipping: "Wir versenden mit der Post aus unserem Lager und die Lieferung ist innerhalb von vier Werktagen bei Ihnen oder in der Filiale."})
+	ev := Evidence{Domain: "shop.com", Snapshot: s}
+	expect(t, "returns", Returns(ev), Unknown, "language_not_supported", 0)
+	expect(t, "shipping", ShippingOrigin(ev), Unknown, "language_not_supported", 0)
+	expect(t, "closing", ClosingStory(ev), Unknown, "language_not_supported", 0)
+
+	// A model answer still counts: it reads any language.
+	ev.Model = ModelEvidence{ReturnAddressOnRequest: true, ShipsFromAsia: true, ClosingStory: true}
+	expect(t, "returns, model", Returns(ev), Hit, "returns_impractical", 15)
+	expect(t, "shipping, model", ShippingOrigin(ev), Hit, "ships_from_asia", 10)
+	expect(t, "closing, model", ClosingStory(ev), Hit, "closing_down_story", 15)
+
+	// The declared language is used when the text is too short to tell.
+	short := pages(map[site.Kind]string{site.Home: "Willkommen", site.Returns: "Rückgabe 14 Tage."})
+	short.Lang = "de-DE"
+	expect(t, "short text, declared language", Returns(Evidence{Domain: "shop.com", Snapshot: short}), Unknown, "language_not_supported", 0)
+	short.Lang = ""
+	expect(t, "short text, nothing declared", Returns(Evidence{Domain: "shop.com", Snapshot: short}), Clear, "returns_policy_ok", 0)
 }

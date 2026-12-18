@@ -367,7 +367,8 @@ var publicMailboxes = map[string]bool{
 	"free.fr": true, "sfr.fr": true, "laposte.net": true,
 }
 
-// mail checks the first contact address found. The SMTP dialogue is only
+// mail checks the shop's contact address: the one on its own domain when
+// there is one, else the first found. The SMTP dialogue is only
 // opened towards the shop's own domain or a large public mailbox provider:
 // a page must not be able to point Vigie's probe at an arbitrary third
 // party's mail server. Other domains get the DNS check alone.
@@ -375,7 +376,7 @@ func (c *Checker) mail(ctx context.Context, shopDomain string, f legal.Facts) si
 	if c.Mail == nil || len(f.Emails) == 0 {
 		return signals.MailEvidence{}
 	}
-	address := f.Emails[0]
+	address := f.ContactEmail(shopDomain)
 	domain := strings.ToLower(address[strings.LastIndexByte(address, '@')+1:])
 	probe := c.MailProbes && (domain == shopDomain || strings.HasSuffix(domain, "."+shopDomain) || publicMailboxes[domain])
 	checker := *c.Mail

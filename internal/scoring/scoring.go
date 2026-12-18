@@ -35,9 +35,13 @@ type Outcome struct {
 
 // Thresholds.
 const (
-	redBelow       = 40
-	greenFrom      = 70
+	// redUpTo is the highest score that is still red.
+	redUpTo   = 40
+	greenFrom = 70
+	// minCoverage is the share of signal weight that must have been
+	// evaluated for any verdict; greenCoverage is what green needs.
 	minCoverage    = 0.5
+	greenCoverage  = 0.6
 	strongForRed   = 2
 	establishedAge = 5 * 365 * 24 * time.Hour
 )
@@ -70,24 +74,31 @@ func Evaluate(results []signals.Result, reachable, established bool) Outcome {
 		// Soft heuristics (discounts, return wording) misfire on large
 		// retailers and are ignored for them.
 		out.Verdict = Established
-	case out.Score < redBelow:
+	case out.Score <= redUpTo:
 		out.Verdict = Red
 	case !reachable || out.Coverage < minCoverage:
 		out.Verdict = Unknown
-	case out.Score < greenFrom:
+	case out.Score < greenFrom || strong > 0:
+		// One hard finding (a domain a few weeks old, a company that has
+		// ceased trading) is never green, whatever the total.
 		out.Verdict = Orange
+	case out.Coverage < greenCoverage:
+		// Nothing wrong was found, in too little of what could be checked.
+		out.Verdict = Unknown
 	default:
 		out.Verdict = Green
 	}
 	return out
 }
 
-// isStrong reports whether a hit is one of the signals that, in pairs, make
-// a shop red whatever the total.
+// isStrong reports whether a hit is a hard finding: one of them rules out
+// green, two make a shop red whatever the total.
 func isStrong(r signals.Result) bool {
 	switch r.ID {
 	case "S1":
 		return r.Penalty >= 20 // domain younger than six months
+	case "S2":
+		return r.Penalty >= 20 // claims a French origin, company abroad
 	case "S3":
 		return r.Penalty >= 20
 	case "S7":

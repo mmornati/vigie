@@ -110,6 +110,21 @@ func onlyHome(s *site.Snapshot) bool {
 	return true
 }
 
+// readable are the languages whose wording the patterns of S8, S9 and S10
+// know. In any other language, finding nothing is not a finding.
+var readable = map[string]bool{"fr": true, "en": true}
+
+// canRead reports whether the patterns can read text. A text whose language
+// cannot be told falls back on the language the site declares; with neither,
+// the patterns are trusted as before.
+func canRead(s *site.Snapshot, text string) bool {
+	lang := site.DetectLanguage(text)
+	if lang == "" && len(s.Lang) >= 2 {
+		lang = s.Lang[:2]
+	}
+	return lang == "" || readable[lang]
+}
+
 // NoPhone is S6.
 func NoPhone(ev Evidence) Result {
 	const id, weight = "S6", 5
@@ -186,6 +201,9 @@ func Returns(ev Evidence) Result {
 		reasons = append(reasons, "partial_refund")
 	}
 	if len(reasons) == 0 {
+		if !canRead(ev.Snapshot, ev.Snapshot.AllText(site.Returns, site.Terms)) {
+			return unknown(id, weight, "language_not_supported")
+		}
 		return clear(id, weight, "returns_policy_ok")
 	}
 	return hit(id, weight, 15, "returns_impractical", map[string]any{"reasons": reasons})
@@ -228,6 +246,8 @@ func ShippingOrigin(ev Evidence) Result {
 		return hit(id, weight, 10, "ships_from_outside_eu", nil)
 	case frenchPresentation(ev) && customsForDomesticDelivery(text):
 		return hit(id, weight, 5, "customs_duties_mentioned", nil)
+	case !canRead(ev.Snapshot, ev.Snapshot.AllText(site.Shipping, site.Terms)):
+		return unknown(id, weight, "language_not_supported")
 	}
 	return clear(id, weight, "shipping_ok")
 }
@@ -242,6 +262,9 @@ func ClosingStory(ev Evidence) Result {
 	}
 	if reClosing.MatchString(ev.Snapshot.AllText(site.Home, site.About)) || ev.Model.ClosingStory {
 		return hit(id, weight, 15, "closing_down_story", nil)
+	}
+	if !canRead(ev.Snapshot, ev.Snapshot.AllText(site.Home, site.About)) {
+		return unknown(id, weight, "language_not_supported")
 	}
 	return clear(id, weight, "no_closing_story")
 }
@@ -274,8 +297,9 @@ func KnownNetwork(ev Evidence) Result {
 		return hit(id, weight, 5, "young_multi_country_shop", map[string]any{"languages": langs})
 	}
 	if ev.Networks.Len() == 0 {
-		// Nothing to compare with: say so instead of claiming "clear".
-		return unknown(id, weight, "no_network_list")
+		// Nothing to compare with: neither a "clear" nor something that
+		// could not be learnt about this shop.
+		return notApplicable(id, "no_network_list")
 	}
 	return clear(id, weight, "no_known_network")
 }

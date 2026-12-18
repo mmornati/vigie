@@ -142,3 +142,23 @@ func TestDiscoverPrefersThePageOverTheBanner(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectLanguage(t *testing.T) {
+	cases := map[string]string{
+		"fr": "Vous disposez de quatorze jours pour nous retourner un article qui ne vous convient pas. Le remboursement est effectué dans les dix jours.",
+		"en": "You can return most items within thirty days of delivery. We will refund the price to your original payment method.",
+		"de": "Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Wir erstatten den Kaufpreis und die Kosten der Lieferung.",
+		"it": "Puoi restituire il tuo ordine entro quattordici giorni dalla consegna. Il rimborso avviene entro quattordici giorni per i nostri clienti.",
+		"es": "Puedes devolver tu pedido en un plazo de catorce días desde la entrega. Reembolsamos el importe para nuestros clientes y los gastos.",
+		"nl": "Je kunt je bestelling binnen veertien dagen na ontvangst retourneren. Wij betalen het aankoopbedrag binnen veertien dagen terug naar je rekening.",
+		"":   "Colissimo 48h",
+	}
+	for want, text := range cases {
+		if got := DetectLanguage(text); got != want {
+			t.Errorf("%q: got %q, want %q", text[:20], got, want)
+		}
+	}
+	if got := DetectLanguage("le the der il el het les and die che los een"); got != "" {
+		t.Errorf("a mix must not be attributed: %q", got)
+	}
+}

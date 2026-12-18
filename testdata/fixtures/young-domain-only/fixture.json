@@ -6,7 +6,6 @@
     "S1": "hit/domain_age_lt_3m",
     "S3": "clear/company_verified"
   },
-  "known_gap": "B: one hard finding alone still leaves the shop green",
   "mx": [
     "savons-fixture.fr"
   ],

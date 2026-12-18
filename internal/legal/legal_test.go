@@ -153,3 +153,49 @@ func TestOtherLanguages(t *testing.T) {
 		t.Errorf("AddContacts: %+v", f)
 	}
 }
+
+// A notice that names only the companies serving the shop names no seller.
+func TestServiceProvidersAreNotTheSeller(t *testing.T) {
+	for _, text := range []string{
+		"Ce site est hébergé par Shopify Inc., 151 O'Connor Street, Ottawa, Canada.",
+		"Hébergeur : OVH SAS, 2 rue Kellermann, 59100 Roubaix, RCS Lille 424 761 419, contact abuse@ovh.net, tél. 09 72 10 10 07",
+		"This website is hosted by Example Cloud Ltd, registered number 01234567, United Kingdom.",
+		"Les paiements sont traités par Stripe Payments Europe Limited, Dublin, Irlande.",
+		"Shopify International Limited fournit la plateforme.",
+	} {
+		f := Extract(text)
+		if f.HasEntity() || len(f.Emails) > 0 || len(f.Phones) > 0 || f.Country != "" {
+			t.Errorf("%q: taken for the seller: %+v", text, f)
+		}
+	}
+}
+
+func TestTheSellerSurvivesNextToItsProviders(t *testing.T) {
+	f := Extract("Le site est édité par la société Atelier Dupont SARL, SIREN 123 456 782, et hébergé par OVH SAS, RCS Lille 424 761 419.\n" +
+		"Hébergement : Example Hosting SAS. Éditeur : contact@atelier-dupont.example, siège social à Lyon, France.")
+	if f.CompanyName != "Atelier Dupont SARL" || !reflect.DeepEqual(f.SIREN, []string{"123456782"}) {
+		t.Errorf("seller lost: %+v", f)
+	}
+	if !reflect.DeepEqual(f.Emails, []string{"contact@atelier-dupont.example"}) || f.Country != "FR" {
+		t.Errorf("what follows the host on the same line was lost: %+v", f)
+	}
+	if got := Extract("Mentions : Google Fans SARL").EntityHint; got != "" {
+		t.Errorf("a provider's name is no entity hint: %q", got)
+	}
+	if got := Extract("Vendu par Stripes et Compagnie SAS").EntityHint; got == "" {
+		t.Error("a name that merely contains a provider's word must be kept whole-word only")
+	}
+}
+
+func TestContactEmailPrefersTheShopsOwnDomain(t *testing.T) {
+	f := Facts{Emails: []string{"agence@web-studio.example", "sav@mail.shop.example", "x@gmail.com"}}
+	if got := f.ContactEmail("shop.example"); got != "sav@mail.shop.example" {
+		t.Errorf("got %q", got)
+	}
+	if got := f.ContactEmail("other.example"); got != "agence@web-studio.example" {
+		t.Errorf("got %q", got)
+	}
+	if got := (Facts{}).ContactEmail("shop.example"); got != "" {
+		t.Errorf("got %q", got)
+	}
+}

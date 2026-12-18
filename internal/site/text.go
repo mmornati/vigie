@@ -154,3 +154,55 @@ func tidy(s string) string {
 	}
 	return b.String()
 }
+
+// stopwords are very common words that tell six languages apart. A word
+// shared by several of them is listed for none.
+var stopwords = map[string]string{}
+
+func init() {
+	for lang, words := range map[string]string{
+		"fr": "le les des est vous nous votre vos notre nos pour dans avec sur par une aux sont être sous cette ces qui que",
+		"en": "the and of to for you your our with is are this that from will be within by or we not have can on",
+		"de": "der die das und ist sie wir ihre unser unsere für mit von den dem ein eine nicht auf bei oder werden innerhalb zu",
+		"it": "il gli che di per sono nostro nostra nostri della delle del dei con una non entro dal alla ai puoi",
+		"es": "el los las y para nuestro nuestra nuestros con una se puede puedes plazo desde su sus al del que por",
+		"nl": "het een van en voor wij je onze ons met zijn niet binnen naar bij of wordt worden kunt deze dit",
+	} {
+		for _, w := range strings.Fields(words) {
+			stopwords[w] = lang
+		}
+	}
+}
+
+// DetectLanguage returns the language a text is written in ("fr", "en",
+// "de", "it", "es" or "nl"), or "" when it cannot tell: too little text, or
+// no language clearly ahead of the others.
+func DetectLanguage(text string) string {
+	if len(text) > 20_000 {
+		text = text[:20_000]
+	}
+	counts := map[string]int{}
+	for _, w := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z') && r < 0x80
+	}) {
+		if lang, ok := stopwords[w]; ok {
+			counts[lang]++
+		}
+	}
+	best, second := "", 0
+	for lang, n := range counts {
+		switch {
+		case best == "" || n > counts[best] || (n == counts[best] && lang < best):
+			if best != "" {
+				second = max(second, counts[best])
+			}
+			best = lang
+		default:
+			second = max(second, n)
+		}
+	}
+	if best == "" || counts[best] < 4 || counts[best] < second+second/2+1 {
+		return ""
+	}
+	return best
+}

@@ -63,8 +63,10 @@ const (
 	ProviderSystemOne = "systemone"
 )
 
-// DefaultAnthropicModel is used when no model is set for "anthropic".
-const DefaultAnthropicModel = "claude-opus-5-5"
+// DefaultAnthropicModel is used when no model is set for "anthropic". The
+// questions asked are narrow (yes/no, one name): the small model answers
+// them at a fraction of the cost of a large one.
+const DefaultAnthropicModel = "claude-haiku-5-5"
 
 // LLMRole configures one role of the model layer.
 type LLMRole struct {

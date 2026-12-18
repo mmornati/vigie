@@ -767,6 +767,7 @@ at all.
 | M3 | Tokens + CLI, rate limits, per-target throttle, deploy on Coolify, port 25 / PTR check | a family token works from outside; an unauthenticated or revoked token gets 401; the API cannot reach other Coolify services (tested from inside the container) |
 | M4 | Extension (Chrome, Firefox), iOS Shortcut, Android share | one-tap check on every family device |
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
+| M6 | Measured calibration on 35 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
 
 ## 8. Repo layout (target)
 

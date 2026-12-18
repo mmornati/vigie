@@ -51,6 +51,8 @@ func run(args []string) int {
 		return evalCmd(args[1:])
 	case "record":
 		return recordCmd(args[1:])
+	case "fingerprint":
+		return fingerprintCmd(args[1:])
 	case "token":
 		return tokenCmd(args[1:])
 	case "healthcheck":
@@ -59,7 +61,7 @@ func run(args []string) int {
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|token add|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|token add|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -92,7 +94,7 @@ func serve() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "history", cfg.History, "decide", cfg.Decide, "extract", cfg.Extract, "llm_background", cfg.LLMBackground, "llm_summary", cfg.LLMSummary, "deny_ips", len(cfg.DenyIPs))
+	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "history", cfg.History, "learn_networks", cfg.LearnNetworks, "decide", cfg.Decide, "extract", cfg.Extract, "llm_background", cfg.LLMBackground, "llm_summary", cfg.LLMSummary, "deny_ips", len(cfg.DenyIPs))
 	if len(cfg.DenyIPs) == 0 {
 		log.Warn("VIGIE_DENY_IPS is empty: set it to this server's own public addresses")
 	}
@@ -231,6 +233,9 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 
 	if cache != nil {
 		c.Cache = cache
+		if cfg.LearnNetworks {
+			c.Memory = cache
+		}
 	}
 
 	// The optional model layer. Its HTTP client is not the guarded fetcher:

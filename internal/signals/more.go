@@ -312,10 +312,41 @@ func KnownNetwork(ev Evidence) Result {
 	if ev.Snapshot == nil {
 		return unknown(id, weight, "site_unreachable")
 	}
+	if _, kind := ev.Networks.Match(Fingerprints(ev)); kind != "" {
+		return hit(id, weight, 25, "known_network", map[string]any{"matched_on": kind})
+	}
+	// What this server learnt by itself weighs less than a curated list and
+	// is never a hard finding: one operator may run a bad shop and a decent
+	// one.
+	if f := ev.Flagged; f != nil && f.Shops > 0 {
+		return hit(id, weight, 15, "shares_with_flagged_shop", map[string]any{"shops": f.Shops})
+	} else if f != nil && f.ByNumber > 0 {
+		// The same operator, or a number borrowed from this very company:
+		// worth saying, not worth much.
+		return hit(id, weight, 5, "number_on_flagged_shop", map[string]any{"shops": f.ByNumber})
+	}
+	// Soft heuristic: a young domain already translated for many countries.
+	young := ev.RDAP != nil && !ev.RDAP.Registered.IsZero() && monthsBetween(ev.RDAP.Registered, ev.Now) < 12
+	if langs := distinctLanguages(ev.Snapshot.Hreflangs); young && langs >= 3 {
+		return hit(id, weight, 5, "young_multi_country_shop", map[string]any{"languages": langs})
+	}
+	if ev.Networks.Len() == 0 && (ev.Flagged == nil || !ev.Flagged.Known) {
+		// Nothing to compare with: neither a "clear" nor something that
+		// could not be learnt about this shop.
+		return notApplicable(id, "no_network_list")
+	}
+	return clear(id, weight, "no_known_network")
+}
+
+// Fingerprints gathers what can tie a shop to others run by the same
+// operator.
+func Fingerprints(ev Evidence) networks.Fingerprints {
 	fp := networks.Fingerprints{
 		Company:             ev.Legal.CompanyName,
 		RegistrationNumbers: append(append(append([]string{}, ev.Legal.KVK...), ev.Legal.SIREN...), ev.Legal.VAT...),
-		MyShopify:           ev.Snapshot.Shopify.Shop,
+	}
+	if ev.Snapshot != nil {
+		fp.MyShopify, fp.Trackers = ev.Snapshot.Shopify.Shop, ev.Snapshot.Trackers
 	}
 	for _, e := range ev.Legal.Emails {
 		if d := e[strings.LastIndexByte(e, '@')+1:]; d != ev.Domain && !strings.HasSuffix(d, "."+ev.Domain) {
@@ -325,20 +356,7 @@ func KnownNetwork(ev Evidence) Result {
 	if ev.RDAP != nil && ev.RDAP.Registrant != nil {
 		fp.RegistrantHash = ev.RDAP.Registrant.EmailHash
 	}
-	if _, kind := ev.Networks.Match(fp); kind != "" {
-		return hit(id, weight, 25, "known_network", map[string]any{"matched_on": kind})
-	}
-	// Soft heuristic: a young domain already translated for many countries.
-	young := ev.RDAP != nil && !ev.RDAP.Registered.IsZero() && monthsBetween(ev.RDAP.Registered, ev.Now) < 12
-	if langs := distinctLanguages(ev.Snapshot.Hreflangs); young && langs >= 3 {
-		return hit(id, weight, 5, "young_multi_country_shop", map[string]any{"languages": langs})
-	}
-	if ev.Networks.Len() == 0 {
-		// Nothing to compare with: neither a "clear" nor something that
-		// could not be learnt about this shop.
-		return notApplicable(id, "no_network_list")
-	}
-	return clear(id, weight, "no_known_network")
+	return fp
 }
 
 func distinctLanguages(hreflangs []string) int {

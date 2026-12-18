@@ -20,6 +20,7 @@ services:
       # the failed-login limit. Leave empty when no proxy sits in front.
       VIGIE_TRUSTED_PROXIES: "${VIGIE_TRUSTED_PROXIES:-}"
       VIGIE_HISTORY: "${VIGIE_HISTORY:-on}"
+      VIGIE_LEARN_NETWORKS: "${VIGIE_LEARN_NETWORKS:-on}"
       VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
       VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
       VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"

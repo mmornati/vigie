@@ -56,6 +56,39 @@ type Snapshot struct {
 	// Catalogue is the address of a page that lists products, when the home
 	// page links to one.
 	Catalogue string
+	// Trackers are the advertising accounts the home page reports to
+	// ("meta:<pixel id>", "tiktok:<pixel id>", "googleads:AW-<id>"). Shops
+	// run by one operator often share them.
+	Trackers []string
+}
+
+var (
+	reMetaPixel   = regexp.MustCompile(`fbq\(\s*['"]init['"]\s*,\s*['"](\d{10,20})['"]`)
+	reTikTokPixel = regexp.MustCompile(`ttq\.load\(\s*['"]([A-Z0-9]{16,24})['"]`)
+	reGoogleAds   = regexp.MustCompile(`['"=](AW-\d{8,12})\b`)
+)
+
+// maxTrackers bounds what is kept from one page.
+const maxTrackers = 6
+
+// trackers reads the advertising accounts named in a page's scripts.
+// Analytics and tag-manager identifiers are left out: themes and apps ship
+// their vendor's own, which says nothing about who runs the shop.
+func trackers(body string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, src := range []struct {
+		kind string
+		re   *regexp.Regexp
+	}{{"meta", reMetaPixel}, {"tiktok", reTikTokPixel}, {"googleads", reGoogleAds}} {
+		for _, m := range src.re.FindAllStringSubmatch(body, maxTrackers) {
+			if id := src.kind + ":" + m[1]; !seen[id] && len(out) < maxTrackers {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 // Text returns the text of a page kind, or "".
@@ -265,6 +298,7 @@ func detectPlatform(snap *Snapshot, home *netguard.Response) {
 	case strings.Contains(s, "prestashop") || strings.Contains(s, "PrestaShop"):
 		snap.Platform = "prestashop"
 	}
+	snap.Trackers = trackers(s)
 	if snap.Platform != "shopify" {
 		return
 	}

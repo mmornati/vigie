@@ -60,7 +60,7 @@ Thirteen signals. Each one ends as a hit, a clear or an unknown.
 | S8 | Return conditions | Address on request, partial refunds, returns at your cost? |
 | S9 | Shipping origin | Where do parcels really leave from? |
 | S10 | Closing story | "We are closing, everything must go", on a brand-new shop? |
-| S11 | Known networks | Traits shared by shop networks, plus your own list of known ones. |
+| S11 | Known networks | Does it share a company number or an advertising account with a shop already found at high risk, or with your own list? |
 | S13 | Legal entity | Is the seller identified, and does a French shop state what the law requires? |
 | S14 | Catalogue age | A whole catalogue created recently, on a shop that claims years of history? |
 
@@ -79,7 +79,8 @@ it lowers the coverage, and a shop Vigie could not check enough is never shown g
   suspicion; it can never remove one.
 - **Private.** Only the site's address is sent, never the page you are on. The server passes on nothing
   but the shop's domain name and company number, to the registries and public archives it asks. It
-  stores token hashes and a result cache, nothing about who asked.
+  stores token hashes, a result cache and digests of what identifies the shops found at high risk:
+  nothing about who asked.
 - **Guarded.** The fetcher refuses private addresses and your server's own, so a check cannot be turned
   against your network.
 
@@ -128,10 +129,11 @@ The report gives the verdict, the score, the share of checks that could be run, 
 | `VIGIE_LISTEN_ADDR` | `:8080` | Address of the HTTP server |
 | `VIGIE_CHECK_DEADLINE_SECONDS` | `15` | Time limit for one analysis |
 | `VIGIE_DENY_IPS` | – | Extra addresses never contacted: **set it to the server's own public IPs** |
-| `VIGIE_DB_PATH` | `/data/vigie.db` in the image | SQLite file: token hashes and the result cache (site, result, dates; nothing about who asked). Required to serve |
+| `VIGIE_DB_PATH` | `/data/vigie.db` in the image | SQLite file: token hashes, the result cache (site, result, dates; nothing about who asked) and digests of the shops found at high risk. Required to serve |
 | `VIGIE_TRUSTED_PROXIES` | – | Networks of the reverse proxy in front, so the real client address is used |
 | `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
 | `VIGIE_HISTORY` | `on` | When a registry publishes no registration date, ask the Wayback Machine and the certificate logs (crt.sh) when the domain was first seen. Only the domain name is sent. `off` disables it |
+| `VIGIE_LEARN_NETWORKS` | `on` | Remember digests of what identifies the operator of each shop found at high risk, so that their next shop is recognised ([details](docs/NETWORKS.md)). `off` disables it |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 
 The model layer has its own variables: see [Deployment](docs/DEPLOY.md).

@@ -2,7 +2,11 @@ package check
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"github.com/mmornati/vigie/internal/networks"
+	"github.com/mmornati/vigie/internal/store"
 	"net"
 	"net/http"
 	"net/url"
@@ -526,5 +530,181 @@ func TestArchivesAreAskedOnlyWhenTheyCanTell(t *testing.T) {
 	}
 	if w, ct := archives(web); w+ct != 0 {
 		t.Errorf("history off: wayback %d, crt.sh %d", w, ct)
+	}
+}
+
+// siblingOf serves the same shop under another domain.
+func siblingOf(web *fakeWeb, from, to string) *fakeWeb {
+	out := &fakeWeb{routes: map[string]route{}}
+	for u, r := range web.routes {
+		if strings.HasPrefix(u, "https://"+from+"/") {
+			out.routes["https://"+to+strings.TrimPrefix(u, "https://"+from)] = r
+		}
+	}
+	return out
+}
+
+// A server remembers the shops it found at high risk and recognises the
+// next shop of the same operator, without any curated list.
+func TestShopsOfAFlaggedOperatorAreRecognised(t *testing.T) {
+	mem, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mem.Close()
+	ctx := context.Background()
+	run := func(web *fakeWeb, target string) *Report {
+		t.Helper()
+		c := newChecker(t, web)
+		c.Memory = mem
+		rep, err := c.Check(ctx, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+
+	// Nothing is remembered yet: S11 has nothing to compare with.
+	rep := run(honestFR(), "https://atelier-fixture.fr/")
+	if s := byID(rep)["S11"]; s.Code != "no_network_list" || s.Weight != 0 {
+		t.Errorf("empty memory: %+v", s)
+	}
+
+	rep = run(shellNL(), "boutique-fixture.fr")
+	if rep.Verdict != scoring.Red {
+		t.Fatalf("shell fixture: %s", rep.Verdict)
+	}
+	if held, _ := rep.Fingerprints.Digests(); len(held) == 0 {
+		t.Fatal("the shell fixture has no fingerprint of its own")
+	}
+	// Checked again, it does not recognise itself.
+	if s := byID(run(shellNL(), "boutique-fixture.fr"))["S11"]; s.Code == "shares_with_flagged_shop" {
+		t.Errorf("a shop is not its own network: %+v", s)
+	}
+
+	// The same operator under another name.
+	rep = run(siblingOf(shellNL(), "boutique-fixture.fr", "autre-fixture.fr"), "autre-fixture.fr")
+	s := byID(rep)["S11"]
+	if s.State != signals.Hit || s.Code != "shares_with_flagged_shop" || s.Penalty != 15 || s.Params["shops"] != 1 {
+		t.Errorf("sibling: %+v", s)
+	}
+	raw, _ := json.Marshal(rep)
+	if strings.Contains(string(raw), "ingerprint") || strings.Contains(string(raw), "myshopify.com") {
+		t.Errorf("fingerprints leave the server: %s", raw)
+	}
+
+	// An unrelated honest shop is compared and cleared, and stays green.
+	rep = run(honestFR(), "https://atelier-fixture.fr/")
+	if s := byID(rep)["S11"]; s.State != signals.Clear || s.Code != "no_known_network" {
+		t.Errorf("honest shop: %+v", s)
+	}
+
+	// The database holds digests only.
+	var dump strings.Builder
+	for _, fp := range append(rep.Fingerprints.RegistrationNumbers, "boutique-fixture", "myshopify") {
+		if n, known, _ := mem.Flagged(ctx, "x", []string{fp}, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)); n != 0 || !known {
+			fmt.Fprintf(&dump, "%s matched as a readable value; ", fp)
+		}
+	}
+	if dump.Len() > 0 {
+		t.Error(dump.String())
+	}
+}
+
+type recordingMemory struct {
+	flagged, unflagged []string
+	fail               bool
+}
+
+func (m *recordingMemory) Flagged(context.Context, string, []string, time.Time) (int, bool, error) {
+	if m.fail {
+		return 3, true, errors.New("database is locked")
+	}
+	return 0, false, nil
+}
+func (m *recordingMemory) Flag(_ context.Context, host string, _ []string, _ time.Time, ttl time.Duration) error {
+	m.flagged = append(m.flagged, host)
+	if ttl != memoryTTL {
+		return errors.New("unexpected ttl")
+	}
+	return nil
+}
+func (m *recordingMemory) Unflag(_ context.Context, host string) error {
+	m.unflagged = append(m.unflagged, host)
+	return nil
+}
+
+func TestMemoryFollowsTheVerdictAndNeverBreaksACheck(t *testing.T) {
+	mem := &recordingMemory{}
+	c := newChecker(t, shellNL())
+	c.Memory = mem
+	if _, err := c.Check(context.Background(), "boutique-fixture.fr"); err != nil {
+		t.Fatal(err)
+	}
+	if len(mem.flagged) != 1 || len(mem.unflagged) != 0 || strings.Contains(mem.flagged[0], "boutique") {
+		t.Errorf("a red shop is remembered, by a digest: %+v", mem)
+	}
+
+	// A shop that is not at high risk is forgotten, if it ever was known.
+	mem = &recordingMemory{}
+	c = newChecker(t, honestFR())
+	c.Memory = mem
+	if _, err := c.Check(context.Background(), "https://atelier-fixture.fr/"); err != nil {
+		t.Fatal(err)
+	}
+	if len(mem.flagged) != 0 || len(mem.unflagged) != 1 {
+		t.Errorf("honest shop: %+v", mem)
+	}
+
+	// A site that cannot be read changes nothing.
+	mem = &recordingMemory{}
+	c = newChecker(t, &fakeWeb{routes: map[string]route{}})
+	c.Memory = mem
+	if _, err := c.Check(context.Background(), "https://gone-fixture.fr/"); err != nil {
+		t.Fatal(err)
+	}
+	if len(mem.flagged)+len(mem.unflagged) != 0 {
+		t.Errorf("unreachable site: %+v", mem)
+	}
+
+	// A failing memory is ignored, whatever it returned with its error.
+	mem = &recordingMemory{fail: true}
+	c = newChecker(t, honestFR())
+	c.Memory = mem
+	rep, err := c.Check(context.Background(), "https://atelier-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := byID(rep)["S11"]; s.Code != "no_network_list" {
+		t.Errorf("failing memory: %+v", s)
+	}
+}
+
+// Fraudulent shops print the number of a real company. The honest shop that
+// owns the number must not pay for it: it is told, and stays green.
+func TestABorrowedCompanyNumberCostsItsOwnerLittle(t *testing.T) {
+	mem, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mem.Close()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	_, claimed := networks.Fingerprints{RegistrationNumbers: []string{"123456782"}}.Digests()
+	if err := mem.Flag(context.Background(), "a-shop-found-red", claimed, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	c := newChecker(t, honestFR())
+	c.Memory = mem
+	c.Mail = &mailcheck.Checker{DNS: stubDNS{"atelier-fixture.fr": true}}
+	rep, err := c.Check(context.Background(), "https://atelier-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := byID(rep)["S11"]
+	if s.State != signals.Hit || s.Code != "number_on_flagged_shop" || s.Penalty != 5 {
+		t.Errorf("got %+v", s)
+	}
+	if rep.Verdict != scoring.Green || rep.Score != 95 {
+		t.Errorf("the owner of the number: %s, %d", rep.Verdict, rep.Score)
 	}
 }

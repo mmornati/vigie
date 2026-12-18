@@ -484,3 +484,47 @@ func TestProbeOnlyTowardsShopOrPublicMailboxes(t *testing.T) {
 }
 
 func legalWith(email string) legal.Facts { return legal.Facts{Emails: []string{email}} }
+
+// The public archives are asked only when their answer can change S1.
+func TestArchivesAreAskedOnlyWhenTheyCanTell(t *testing.T) {
+	archives := func(web *fakeWeb) (wayback, crtsh int) {
+		for _, u := range web.asked {
+			switch {
+			case strings.HasPrefix(u, "https://web.archive.org/"):
+				wayback++
+			case strings.HasPrefix(u, "https://crt.sh/"):
+				crtsh++
+			}
+		}
+		return
+	}
+	// A young registration (the fixture's domain is four months old): only
+	// the Wayback Machine can add something, a previous life.
+	web := shellNL()
+	c := newChecker(t, web)
+	c.History = true
+	if _, err := c.Check(context.Background(), "https://boutique-fixture.fr/"); err != nil {
+		t.Fatal(err)
+	}
+	if w, ct := archives(web); w != 1 || ct != 0 {
+		t.Errorf("young registration: wayback %d, crt.sh %d", w, ct)
+	}
+	// No registry date at all: both are asked.
+	web = &fakeWeb{routes: map[string]route{}}
+	c = newChecker(t, web)
+	c.History = true
+	if _, err := c.Check(context.Background(), "https://laden-fixture.de/"); err != nil {
+		t.Fatal(err)
+	}
+	if w, ct := archives(web); w != 1 || ct != 1 {
+		t.Errorf("no registry date: wayback %d, crt.sh %d", w, ct)
+	}
+	// Switched off: nobody is asked.
+	web = &fakeWeb{routes: map[string]route{}}
+	if _, err := newChecker(t, web).Check(context.Background(), "https://laden-fixture.de/"); err != nil {
+		t.Fatal(err)
+	}
+	if w, ct := archives(web); w+ct != 0 {
+		t.Errorf("history off: wayback %d, crt.sh %d", w, ct)
+	}
+}

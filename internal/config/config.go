@@ -31,6 +31,9 @@ type Config struct {
 	DBPath string
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix
+	// History lets a check ask the Wayback Machine and the Certificate
+	// Transparency logs when a domain was first seen.
+	History bool
 	// NetworksFile replaces the bundled (empty) known-network list.
 	NetworksFile string
 	// SMTPProbe enables the SMTP dialogue of signal S7. It needs outbound
@@ -126,6 +129,13 @@ func FromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("VIGIE_TRUSTED_PROXIES: %w", err)
 	}
 	c.NetworksFile = os.Getenv("VIGIE_NETWORKS_FILE")
+	switch v := os.Getenv("VIGIE_HISTORY"); v {
+	case "", "on":
+		c.History = true
+	case "off":
+	default:
+		return Config{}, fmt.Errorf("VIGIE_HISTORY: must be \"on\" or \"off\"")
+	}
 	switch v := os.Getenv("VIGIE_SMTP_PROBE"); v {
 	case "", "off":
 	case "on":

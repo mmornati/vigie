@@ -269,6 +269,7 @@ func Run(ctx context.Context, fixtures []Fixture, rc *rdap.Client, configure fun
 			Deadline:   30 * time.Second,
 			Now:        func() time.Time { return f.Now },
 			Mail:       &mailcheck.Checker{DNS: mx},
+			History:    true,
 		}
 		if configure != nil {
 			configure(c)

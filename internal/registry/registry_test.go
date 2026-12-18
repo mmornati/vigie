@@ -64,9 +64,19 @@ func TestCheckVAT(t *testing.T) {
 		{`{}`, false, true},
 	}
 	for _, c := range cases {
-		ok, err := CheckVAT(context.Background(), respond(200, c.body), "NL123456789B01")
+		res, err := CheckVAT(context.Background(), respond(200, c.body), "NL123456789B01")
+		ok := res.Valid
 		if ok != c.valid || errors.Is(err, ErrUnavailable) != c.unav {
 			t.Errorf("%s: ok=%v err=%v", c.body, ok, err)
+		}
+	}
+	for body, name := range map[string]string{
+		`{"isValid":true,"userError":"VALID","name":" Tuin Fixture B.V. "}`: "Tuin Fixture B.V.",
+		`{"isValid":true,"userError":"VALID","name":"---"}`:                 "",
+		`{"isValid":false,"userError":"INVALID","name":"Ghost B.V."}`:       "",
+	} {
+		if res, _ := CheckVAT(context.Background(), respond(200, body), "NL123456789B01"); res.Name != name {
+			t.Errorf("%s: name %q, want %q", body, res.Name, name)
 		}
 	}
 	if _, err := CheckVAT(context.Background(), respond(200, `{"isValid":true}`), "nl/../../x"); err == nil {

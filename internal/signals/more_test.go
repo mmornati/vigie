@@ -1,6 +1,7 @@
 package signals
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/mmornati/vigie/internal/legal"
@@ -119,8 +120,8 @@ func TestReturnsAndShipping(t *testing.T) {
 	ship := func(text string) Evidence {
 		return Evidence{Domain: "shop.fr", Snapshot: pages(map[site.Kind]string{site.Shipping: text})}
 	}
-	expect(t, "asia", ShippingOrigin(ship("Nos articles sont expédiés depuis nos entrepôts en Asie.")), Hit, "ships_from_asia", 10)
-	expect(t, "asia en", ShippingOrigin(ship("All orders ship from our warehouse in China.")), Hit, "ships_from_asia", 10)
+	expect(t, "asia", ShippingOrigin(ship("Nos articles sont expédiés depuis nos entrepôts en Asie.")), Hit, "ships_from_asia", 15)
+	expect(t, "asia en", ShippingOrigin(ship("All orders ship from our warehouse in China.")), Hit, "ships_from_asia", 15)
 	expect(t, "customs", ShippingOrigin(ship("Des frais de douane peuvent s'appliquer à la livraison.")), Hit, "customs_duties_mentioned", 5)
 	expect(t, "normal", ShippingOrigin(ship("Expédié depuis Lyon par Colissimo sous 48 h.")), Clear, "shipping_ok", 0)
 	expect(t, "outside EU", ShippingOrigin(ship("Selon la disponibilité, un colis peut être expédié depuis un entrepôt situé en dehors de l'Union européenne.")), Hit, "ships_from_outside_eu", 10)
@@ -197,7 +198,7 @@ func TestAllReturnsEverySignalOnce(t *testing.T) {
 			t.Errorf("%s: with no evidence every signal must be unknown, got %s", r.ID, r.State)
 		}
 	}
-	if len(seen) != 13 || total != 240 {
+	if len(seen) != 13 || total != 245 {
 		t.Errorf("%d signals, total weight %d", len(seen), total)
 	}
 }
@@ -253,9 +254,10 @@ func TestSignalsWithNothingToSayCarryNoWeight(t *testing.T) {
 
 // In a language the patterns do not know, finding nothing is not a finding.
 func TestUnreadLanguagesAreUnknownNotClear(t *testing.T) {
-	german := "Sie können Ihre Bestellung innerhalb von vierzehn Tagen zurückgeben. Die Rücksendeadresse wird Ihnen von unserem Kundendienst mitgeteilt und die Ware ist nicht gebraucht."
-	s := pages(map[site.Kind]string{site.Home: "Nach dreißig Jahren schließen wir unser Geschäft für immer und alles ist reduziert, nur für Sie und nicht mehr lange.",
-		site.Returns: german, site.Shipping: "Wir versenden mit der Post aus unserem Lager und die Lieferung ist innerhalb von vier Werktagen bei Ihnen oder in der Filiale."})
+	s := pages(map[site.Kind]string{site.Home: "Po trzydziestu latach zamykamy nasz sklep na zawsze i wszystko jest przecenione.",
+		site.Returns:  "Możesz zwrócić zamówienie w ciągu czternastu dni. Adres zwrotu zostanie przesłany przez nasz dział obsługi.",
+		site.Shipping: "Wysyłamy paczki z naszego magazynu, a dostawa trwa do czterech dni roboczych."})
+	s.Lang = "pl-PL"
 	ev := Evidence{Domain: "shop.com", Snapshot: s}
 	expect(t, "returns", Returns(ev), Unknown, "language_not_supported", 0)
 	expect(t, "shipping", ShippingOrigin(ev), Unknown, "language_not_supported", 0)
@@ -264,13 +266,59 @@ func TestUnreadLanguagesAreUnknownNotClear(t *testing.T) {
 	// A model answer still counts: it reads any language.
 	ev.Model = ModelEvidence{ReturnAddressOnRequest: true, ShipsFromAsia: true, ClosingStory: true}
 	expect(t, "returns, model", Returns(ev), Hit, "returns_impractical", 15)
-	expect(t, "shipping, model", ShippingOrigin(ev), Hit, "ships_from_asia", 10)
+	expect(t, "shipping, model", ShippingOrigin(ev), Hit, "ships_from_asia", 15)
 	expect(t, "closing, model", ClosingStory(ev), Hit, "closing_down_story", 15)
 
-	// The declared language is used when the text is too short to tell.
-	short := pages(map[site.Kind]string{site.Home: "Willkommen", site.Returns: "Rückgabe 14 Tage."})
-	short.Lang = "de-DE"
-	expect(t, "short text, declared language", Returns(Evidence{Domain: "shop.com", Snapshot: short}), Unknown, "language_not_supported", 0)
-	short.Lang = ""
+	// With no declared language and a text too short to tell, the patterns
+	// are trusted as before.
+	short := pages(map[site.Kind]string{site.Home: "Witamy", site.Returns: "Zwrot 14 dni."})
 	expect(t, "short text, nothing declared", Returns(Evidence{Domain: "shop.com", Snapshot: short}), Clear, "returns_policy_ok", 0)
+}
+
+// The wording S8, S9 and S10 look for, in each language read.
+func TestPatternsInEveryLanguageRead(t *testing.T) {
+	type sample struct{ closing, onRequest, toAsia, fromAsia, outsideEU, partial string }
+	samples := map[string]sample{
+		"de": {"Geschäftsaufgabe: alles muss raus", "Die Rücksendeadresse wird Ihnen per E-Mail mitgeteilt.", "Die Ware muss an unser Lager in China zurückgesendet werden.",
+			"Unsere Artikel werden aus unserem Lager in China versendet.", "Die Ware wird von außerhalb der Europäischen Union verschickt.", "Wir bieten eine Teilerstattung an, wenn Sie den Artikel behalten."},
+		"it": {"Chiusura definitiva: liquidazione totale", "L'indirizzo per il reso ti verrà comunicato via e-mail.", "Il reso deve essere spedito al nostro centro in Cina.",
+			"I nostri articoli sono spediti dal nostro magazzino in Cina.", "Gli articoli sono spediti da fuori dall'Unione europea.", "Offriamo un rimborso parziale se decidi di tenere l'articolo."},
+		"es": {"Cierre definitivo: liquidación total", "La dirección de devolución se le comunicará por correo electrónico.", "Los artículos deben devolverse a nuestro centro en China.",
+			"Nuestros productos se envían desde nuestro almacén en China.", "Los pedidos son enviados desde fuera de la Unión Europea.", "Ofrecemos un reembolso parcial si decides quedarte con el artículo."},
+		"nl": {"Opheffingsuitverkoop: alles moet weg", "Het retouradres ontvang je per e-mail van onze klantenservice.", "Het pakket moet je terugsturen naar ons magazijn in China.",
+			"Onze artikelen worden verzonden vanuit ons magazijn in China.", "Bestellingen worden verzonden van buiten de Europese Unie.", "Wij bieden een gedeeltelijke terugbetaling als je het artikel wilt houden."},
+	}
+	for lang, x := range samples {
+		for name, c := range map[string]struct {
+			re   *regexp.Regexp
+			text string
+		}{"closing": {reClosing, x.closing}, "on request": {reReturnOnRequest, x.onRequest}, "to Asia": {reReturnAsia, x.toAsia},
+			"from Asia": {reShipsFromAsia, x.fromAsia}, "outside EU": {reShipsFromOutsideEU, x.outsideEU}, "partial": {rePartialRefund, x.partial}} {
+			if !c.re.MatchString(c.text) {
+				t.Errorf("%s, %s: %q not recognised", lang, name, c.text)
+			}
+		}
+	}
+	// Ordinary wording in the same languages raises nothing.
+	for _, honest := range []string{
+		"Senden Sie die Ware an unsere Anschrift in Leipzig zurück. Wir versenden mit DHL aus unserem Lager in Leipzig.",
+		"Invia il pacco al nostro laboratorio di Faenza. Spediamo con corriere espresso dal nostro laboratorio.",
+		"Envía el paquete a nuestra almazara de Jaén. Enviamos con mensajería urgente desde nuestra almazara.",
+		"Stuur het pakket naar ons magazijn in Utrecht. Wij verzenden met PostNL vanuit ons magazijn in Utrecht.",
+	} {
+		for name, re := range map[string]*regexp.Regexp{"closing": reClosing, "on request": reReturnOnRequest, "to Asia": reReturnAsia, "from Asia": reShipsFromAsia, "outside EU": reShipsFromOutsideEU, "partial": rePartialRefund} {
+			if re.MatchString(honest) {
+				t.Errorf("%s matched honest wording: %q", name, honest)
+			}
+		}
+	}
+}
+
+func TestVATHeldByAnotherCompany(t *testing.T) {
+	yes := true
+	f := legal.Facts{VAT: []string{"NL1"}, CompanyName: "Tuin Fixture B.V."}
+	expect(t, "another holder", CompanyID(Evidence{Legal: f, Company: CompanyEvidence{VATValid: &yes, VATName: "Bouwbedrijf Voorbeeld Holding B.V."}}), Hit, "vat_name_mismatch", 20)
+	expect(t, "same holder", CompanyID(Evidence{Legal: f, Company: CompanyEvidence{VATValid: &yes, VATName: "TUIN FIXTURE BV"}}), Clear, "vat_verified", 0)
+	expect(t, "holder not published", CompanyID(Evidence{Legal: f, Company: CompanyEvidence{VATValid: &yes}}), Clear, "vat_verified", 0)
+	expect(t, "no name on the site", CompanyID(Evidence{Legal: legal.Facts{VAT: []string{"NL1"}}, Company: CompanyEvidence{VATValid: &yes, VATName: "Anything B.V."}}), Clear, "vat_verified", 0)
 }

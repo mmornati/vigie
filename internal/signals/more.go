@@ -18,6 +18,8 @@ type CompanyEvidence struct {
 	French *registry.Company
 	// VATValid is VIES's answer for the first VAT number, if obtained.
 	VATValid *bool
+	// VATName is the holder's name according to VIES, when it is published.
+	VATName string
 }
 
 // MailEvidence is the outcome of the contact e-mail check.
@@ -58,6 +60,9 @@ func CompanyID(ev Evidence) Result {
 		}
 		if !*ev.Company.VATValid {
 			return hit(id, weight, 20, "vat_invalid", nil)
+		}
+		if f.CompanyName != "" && ev.Company.VATName != "" && !registry.NamesMatch(f.CompanyName, ev.Company.VATName) {
+			return hit(id, weight, 20, "vat_name_mismatch", nil)
 		}
 		return clear(id, weight, "vat_verified")
 	}
@@ -112,7 +117,7 @@ func onlyHome(s *site.Snapshot) bool {
 
 // readable are the languages whose wording the patterns of S8, S9 and S10
 // know. In any other language, finding nothing is not a finding.
-var readable = map[string]bool{"fr": true, "en": true}
+var readable = map[string]bool{"fr": true, "en": true, "de": true, "it": true, "es": true, "nl": true}
 
 // canRead reports whether the patterns can read text. A text whose language
 // cannot be told falls back on the language the site declares; with neither,
@@ -172,12 +177,29 @@ func ContactEmail(ev Evidence) Result {
 	return unknown(id, weight, "email_check_inconclusive")
 }
 
+// asia names China or Asia in the six languages read.
+const asia = `(?:\bchine\b|\bchina\b|\bcina\b|\basie\b|\basia\b|\basien\b|\bazi[ëe]|hong[ -]?kong)`
+
 var (
-	reReturnOnRequest = regexp.MustCompile(`(?i)adresse de retour[^.\n]{0,160}(?:communiqu|envoy|fourni|transmis|indiqu)[^.\n]{0,80}(?:e-?mail|courriel|demande|contact)|(?:return address|retouradres)[^.\n]{0,160}(?:provided|sent|communicated|given|verstrekt)[^.\n]{0,80}(?:e-?mail|request|contact)|contactez[^.\n]{0,80}(?:pour|afin d')[^.\n]{0,40}(?:obtenir|recevoir|connaître)[^.\n]{0,40}adresse de retour`)
-	reReturnAsia      = regexp.MustCompile(`(?i)(?:retour|renvo|return)[^.\n]{0,160}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)`)
+	// The return address is not published: it is sent on request.
+	reReturnOnRequest = regexp.MustCompile(`(?i)adresse de retour[^.\n]{0,160}(?:communiqu|envoy|fourni|transmis|indiqu)[^.\n]{0,80}(?:e-?mail|courriel|demande|contact)` +
+		`|(?:return address|retouradres)[^.\n]{0,160}(?:provided|sent|communicated|given|verstrekt|toegestuurd|gestuurd|ontvang)[^.\n]{0,80}(?:e-?mail|request|contact|aanvraag|klantenservice)` +
+		`|contactez[^.\n]{0,80}(?:pour|afin d')[^.\n]{0,40}(?:obtenir|recevoir|connaître)[^.\n]{0,40}adresse de retour` +
+		`|r[üu]cksendeadresse[^.\n]{0,160}(?:mitgeteilt|zugesandt|zugeschickt|erhalten sie|auf anfrage|per e-?mail)` +
+		`|indirizzo (?:per il|di|del|per i) res[oi][^.\n]{0,160}(?:comunicat|inviat|fornit)[^.\n]{0,80}(?:e-?mail|richiesta|servizio clienti)` +
+		`|direcci[óo]n de devoluci[óo]n[^.\n]{0,160}(?:comunic|envi|facilit|proporcion)[^.\n]{0,80}(?:correo|e-?mail|solicitud|atenci[óo]n al cliente)`)
+	reReturnAsia = regexp.MustCompile(`(?i)(?:retour|renvo|return|r[üu]cksend|zur[üu]ck(?:senden|geschickt|gesendet)|\bres[oi]\b|restitu|devoluci|devolver|devuelt|devolverse|terugsturen|teruggestuurd)[^.\n]{0,160}` + asia +
+		// German puts the verb last.
+		`|` + asia + `[^.\n]{0,60}(?:zur[üu]ck(?:gesendet|geschickt|zusenden|senden|schicken)|r[üu]cksend)`)
 	// A partial refund offered in place of a return. The words alone are not
 	// enough: honest terms use them for loyalty points or damaged returns.
-	rePartialRefund = regexp.MustCompile(`(?i)(?:proposer|proposons|offrir|offrons|offer)[^.\n]{0,60}(?:remboursement partiel|partial refund)|(?:remboursement partiel|partial refund)[^.\n]{0,100}(?:si vous (?:gardez|conservez)|sans (?:retourner|renvoyer|retour)|au lieu d|plut[ôo]t que|instead of|without return|if you keep|and keep)|(?:garder|conserver) (?:l'article|le produit|votre commande)[^.\n]{0,80}rembours|keep the (?:item|product)[^.\n]{0,80}refund`)
+	rePartialRefund = regexp.MustCompile(`(?i)(?:proposer|proposons|offrir|offrons|offer)[^.\n]{0,60}(?:remboursement partiel|partial refund)` +
+		`|(?:remboursement partiel|partial refund)[^.\n]{0,100}(?:si vous (?:gardez|conservez)|sans (?:retourner|renvoyer|retour)|au lieu d|plut[ôo]t que|instead of|without return|if you keep|and keep)` +
+		`|(?:garder|conserver) (?:l'article|le produit|votre commande)[^.\n]{0,80}rembours|keep the (?:item|product)[^.\n]{0,80}refund` +
+		`|(?:teilerstattung|teilweise r[üu]ckerstattung)[^.\n]{0,100}(?:behalten|ohne r[üu]cksendung|anstelle|statt)` +
+		`|rimborso parziale[^.\n]{0,100}(?:tenere|tieni|trattenere|senza res|invece d)` +
+		`|reembolso parcial[^.\n]{0,100}(?:quedar|conserv|sin devol|en lugar de)` +
+		`|gedeeltelijke (?:terugbetaling|restitutie)[^.\n]{0,100}(?:houden|zonder (?:te )?retour|in plaats van)`)
 )
 
 // Returns is S8: return conditions that make a refund impractical.
@@ -209,10 +231,20 @@ func Returns(ev Evidence) Result {
 	return hit(id, weight, 15, "returns_impractical", map[string]any{"reasons": reasons})
 }
 
+// outsideEU names "outside the European Union" in the six languages read.
+const outsideEU = `(?:en dehors de l'Union europ[ée]enne|hors (?:de l')?(?:UE|Union europ[ée]enne)|outside (?:of )?the (?:EU|European Union)|au[ßs]erhalb der (?:EU|Europ[äa]ischen Union)|fuori dall[a']\s?(?:UE|Unione europea)|fuera de la (?:UE|Uni[óo]n Europea)|buiten de (?:EU|Europese Unie))`
+
 var (
-	reShipsFromAsia      = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|livr[ée]e?s?|ship(?:s|ped|ping)?|dispatched)[^.\n]{0,80}(?:depuis|de|from|d')[^.\n]{0,60}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|entrep[ôo]ts?[^.\n]{0,80}(?:\bchine\b|\bchina\b|\basie\b|\basia\b|hong[ -]?kong)|warehouses?[^.\n]{0,80}(?:\bchina\b|\basia\b|hong[ -]?kong)`)
-	reShipsFromOutsideEU = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|ship(?:s|ped)?|dispatched)[^.\n]{0,60}(?:depuis|from)[^.\n]{0,80}(?:en dehors de l'Union europ[ée]enne|hors (?:de l')?(?:UE|Union europ[ée]enne)|outside (?:of )?the (?:EU|European Union))|(?:entrep[ôo]ts?|warehouses?)[^.\n]{0,40}(?:en dehors de l'Union europ[ée]enne|hors (?:de l')?(?:UE|Union europ[ée]enne)|outside (?:of )?the (?:EU|European Union))`)
-	reCustoms            = regexp.MustCompile(`(?i)[^.\n]{0,200}(?:droits? de douane|frais de douane|taxes? d'importation|customs (?:dut|fee|charge)|import (?:dut|tax))[^.\n]{0,200}`)
+	reShipsFromAsia = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|livr[ée]e?s?|ship(?:s|ped|ping)?|dispatched)[^.\n]{0,80}(?:depuis|de|from|d')[^.\n]{0,60}` + asia +
+		`|(?:entrep[ôo]ts?|warehouses?|lager|magazzin[oi]|almac[ée]n(?:es)?|magazijn(?:en)?)[^.\n]{0,80}` + asia +
+		`|(?:versand|versendet|verschickt|versenden|geliefert|lieferung)[^.\n]{0,80}(?:aus|von)[^.\n]{0,60}` + asia +
+		`|(?:spedit[oiae]|spedizion[ei]|spediamo|inviat[oiae])[^.\n]{0,80}(?:dall[ao']|dal|da)[^.\n]{0,60}` + asia +
+		`|(?:env[ií]an?|enviamos|enviad[oa]s?|env[ií]os?)[^.\n]{0,80}(?:desde|de)[^.\n]{0,60}` + asia +
+		`|(?:verzonden|verstuurd|verzending|verzenden|geleverd)[^.\n]{0,80}(?:vanuit|uit|van)[^.\n]{0,60}` + asia)
+	reShipsFromOutsideEU = regexp.MustCompile(`(?i)(?:exp[ée]di[ée]e?s?|envoy[ée]e?s?|ship(?:s|ped)?|dispatched|versendet|verschickt|geliefert|spedit[oiae]|inviat[oiae]|enviad[oa]s?|env[ií]an?|verzonden|verstuurd)[^.\n]{0,90}` + outsideEU +
+		`|(?:entrep[ôo]ts?|warehouses?|lager|magazzin[oi]|almac[ée]n(?:es)?|magazijn(?:en)?)[^.\n]{0,40}` + outsideEU +
+		`|` + outsideEU + `[^.\n]{0,60}(?:versendet|verschickt|versandt|geliefert)`)
+	reCustoms = regexp.MustCompile(`(?i)[^.\n]{0,200}(?:droits? de douane|frais de douane|taxes? d'importation|customs (?:dut|fee|charge)|import (?:dut|tax))[^.\n]{0,200}`)
 	// reExport marks a sentence about deliveries abroad, where customs duties
 	// are ordinary.
 	reExport = regexp.MustCompile(`(?i)livraisons? (?:hors|en dehors)|hors (?:de l')?(?:UE|Union europ[ée]enne|France)|en dehors de la France|\bSuisse\b|Royaume-Uni|DOM[- ]TOM|outre-mer|international|[àa] l'[ée]tranger|selon les pays|pays de livraison|outside (?:of )?(?:the )?(?:EU|European Union|France)|non-EU|\bSwitzerland\b|United Kingdom`)
@@ -231,7 +263,7 @@ func customsForDomesticDelivery(text string) bool {
 
 // ShippingOrigin is S9.
 func ShippingOrigin(ev Evidence) Result {
-	const id, weight = "S9", 10
+	const id, weight = "S9", 15
 	if ev.Snapshot == nil {
 		return unknown(id, weight, "site_unreachable")
 	}
@@ -241,7 +273,7 @@ func ShippingOrigin(ev Evidence) Result {
 	text := ev.Snapshot.AllText(site.Shipping, site.Terms, site.Returns)
 	switch {
 	case reShipsFromAsia.MatchString(text) || ev.Model.ShipsFromAsia:
-		return hit(id, weight, 10, "ships_from_asia", nil)
+		return hit(id, weight, 15, "ships_from_asia", nil)
 	case reShipsFromOutsideEU.MatchString(text):
 		return hit(id, weight, 10, "ships_from_outside_eu", nil)
 	case frenchPresentation(ev) && customsForDomesticDelivery(text):
@@ -252,7 +284,12 @@ func ShippingOrigin(ev Evidence) Result {
 	return clear(id, weight, "shipping_ok")
 }
 
-var reClosing = regexp.MustCompile(`(?i)fermeture (?:d[ée]finitive|de (?:notre|la) boutique|du magasin|de notre magasin)|liquidation (?:totale|avant fermeture|finale)|nous fermons (?:nos portes|d[ée]finitivement|boutique)|cessation d'activit[ée]|tout doit dispara[iî]tre|store closing|closing down|going out of business|closing sale|d[ée]stockage (?:total|massif)|derniers jours avant fermeture`)
+var reClosing = regexp.MustCompile(`(?i)fermeture (?:d[ée]finitive|de (?:notre|la) boutique|du magasin|de notre magasin)|liquidation (?:totale|avant fermeture|finale)|nous fermons (?:nos portes|d[ée]finitivement|boutique)|cessation d'activit[ée]|tout doit dispara[iî]tre|d[ée]stockage (?:total|massif)|derniers jours avant fermeture` +
+	`|store closing|closing down|going out of business|closing sale` +
+	`|gesch[äa]ftsaufgabe|r[äa]umungsverkauf|totalausverkauf|ladenschlie[ßs]ung|alles muss raus|wir schlie[ßs]en (?:unser|f[üu]r immer|endg[üu]ltig)` +
+	`|chiusura (?:definitiva|dell'attivit[àa]|del negozio)|liquidazione totale|svendita totale|cessazione (?:dell')?attivit[àa]|tutto deve (?:sparire|andare)|chiudiamo (?:per sempre|definitivamente|i battenti)` +
+	`|cierre (?:definitivo|de (?:la |nuestra )?tienda|del negocio)|liquidaci[óo]n (?:total|por cierre)|cese de actividad|todo debe (?:irse|desaparecer)|cerramos (?:para siempre|definitivamente|nuestras puertas)` +
+	`|opheffingsuitverkoop|definitieve sluiting|totale uitverkoop|alles moet weg|wij sluiten (?:onze deuren|definitief|voorgoed)`)
 
 // ClosingStory is S10: "we are closing, everything must go".
 func ClosingStory(ev Evidence) Result {
@@ -339,7 +376,12 @@ func NoLegalEntity(ev Evidence) Result {
 	return clear(id, weight, "legal_entity_named")
 }
 
-var reHistoryClaim = regexp.MustCompile(`(?i)depuis (?:19|20)\d\d|depuis (?:plus de )?(?:\d+|dix|quinze|vingt|trente) ans|apr[èe]s (?:plus de )?\d+ (?:ans|années)|\d+ (?:ans|années) d'(?:activit[ée]|exp[ée]rience|existence)|since (?:19|20)\d\d|for (?:over|more than) \d+ years|after \d+ years`)
+var reHistoryClaim = regexp.MustCompile(`(?i)depuis (?:19|20)\d\d|depuis (?:plus de )?(?:\d+|dix|quinze|vingt|trente) ans|apr[èe]s (?:plus de )?\d+ (?:ans|années)|\d+ (?:ans|années) d'(?:activit[ée]|exp[ée]rience|existence)` +
+	`|since (?:19|20)\d\d|for (?:over|more than) \d+ years|after \d+ years` +
+	`|seit (?:19|20)\d\d|(?:seit|nach) (?:[üu]ber |mehr als )?\d+ jahren` +
+	`|dal (?:19|20)\d\d|(?:da|dopo) (?:oltre |pi[ùu] di )?\d+ anni` +
+	`|desde (?:19|20)\d\d|(?:desde hace|tras|despu[ée]s de) (?:m[áa]s de )?\d+ a[ñn]os` +
+	`|sinds (?:19|20)\d\d|(?:al|na) (?:meer dan |ruim )?\d+ jaar`)
 
 // catalogueWindow is how recent a whole catalogue must be to raise S14.
 const catalogueWindow = 90 * 24 * time.Hour

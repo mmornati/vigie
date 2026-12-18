@@ -92,7 +92,7 @@ func serve() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "decide", cfg.Decide, "extract", cfg.Extract, "llm_background", cfg.LLMBackground, "llm_summary", cfg.LLMSummary, "deny_ips", len(cfg.DenyIPs))
+	log.Info("starting", "version", version, "smtp_probe", cfg.SMTPProbe, "history", cfg.History, "decide", cfg.Decide, "extract", cfg.Extract, "llm_background", cfg.LLMBackground, "llm_summary", cfg.LLMSummary, "deny_ips", len(cfg.DenyIPs))
 	if len(cfg.DenyIPs) == 0 {
 		log.Warn("VIGIE_DENY_IPS is empty: set it to this server's own public addresses")
 	}
@@ -211,6 +211,7 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 		UserAgent: "Vigie/" + version + " (+https://github.com/mmornati/vigie)",
 	})
 	c := check.NewChecker(f, rc, cfg.CheckDeadline)
+	c.History = cfg.History
 
 	list := data.Networks
 	if cfg.NetworksFile != "" {

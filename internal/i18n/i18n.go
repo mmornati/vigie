@@ -23,13 +23,17 @@ type pair struct{ fr, en string }
 
 var messages = map[string]pair{
 	// S1
-	"domain_age_lt_3m":   {"Le nom de domaine a été créé il y a moins de 3 mois.", "The domain name was registered less than 3 months ago."},
-	"domain_age_lt_6m":   {"Le nom de domaine a été créé il y a {months} mois.", "The domain name was registered {months} months ago."},
-	"domain_age_lt_12m":  {"Le nom de domaine a moins d'un an ({months} mois).", "The domain name is less than a year old ({months} months)."},
-	"domain_age_ok":      {"Le nom de domaine existe depuis plus d'un an.", "The domain name is more than a year old."},
-	"domain_age_unknown": {"L'âge du nom de domaine n'a pas pu être vérifié.", "The age of the domain name could not be checked."},
+	"domain_age_lt_3m":           {"Le nom de domaine a été créé il y a moins de 3 mois.", "The domain name was registered less than 3 months ago."},
+	"domain_age_lt_6m":           {"Le nom de domaine a été créé il y a {months} mois.", "The domain name was registered {months} months ago."},
+	"domain_age_lt_12m":          {"Le nom de domaine a moins d'un an ({months} mois).", "The domain name is less than a year old ({months} months)."},
+	"domain_age_ok":              {"Le nom de domaine existe depuis plus d'un an.", "The domain name is more than a year old."},
+	"domain_age_unknown":         {"L'âge du nom de domaine n'a pas pu être vérifié.", "The age of the domain name could not be checked."},
+	"domain_reregistered":        {"Le nom de domaine a été ré-enregistré il y a {months} mois : il avait servi à autre chose auparavant.", "The domain name was registered again {months} months ago: it had been used for something else before."},
+	"domain_seen_over_a_year":    {"Le site est connu des archives publiques depuis plus d'un an.", "The site has been known to public archives for more than a year."},
+	"domain_first_seen_recently": {"Aucune trace du site avant ces {months} derniers mois dans les archives publiques.", "No trace of the site in public archives before the last {months} months."},
 	// S2
 	"french_presentation_foreign_entity": {"La boutique se présente comme française mais la société est située à l'étranger ({country}).", "The shop presents itself as French but the company is located abroad ({country})."},
+	"entity_in_french_speaking_country":  {"La société est située dans un pays francophone et ne prétend pas être en France.", "The company is located in a French-speaking country and does not claim to be in France."},
 	"entity_in_france":                   {"La société est située en France.", "The company is located in France."},
 	"not_french_presentation":            {"La boutique ne se présente pas comme française.", "The shop does not present itself as French."},
 	"entity_country_unknown":             {"Le pays de la société n'a pas pu être déterminé.", "The company's country could not be determined."},
@@ -43,6 +47,7 @@ var messages = map[string]pair{
 	"company_verified":             {"La société existe et est active au registre.", "The company exists and is active in the register."},
 	"company_register_unavailable": {"Le registre des entreprises n'a pas répondu.", "The company register did not answer."},
 	"vat_invalid":                  {"Le numéro de TVA affiché est invalide.", "The VAT number shown is invalid."},
+	"vat_name_mismatch":            {"Le numéro de TVA appartient à une autre société que celle indiquée.", "The VAT number belongs to a different company from the one named."},
 	"vat_verified":                 {"Le numéro de TVA est valide.", "The VAT number is valid."},
 	"vat_service_unavailable":      {"Le service de vérification de TVA n'a pas répondu.", "The VAT checking service did not answer."},
 	"identifier_not_verifiable":    {"Le numéro d'immatriculation étranger n'a pas pu être vérifié.", "The foreign registration number could not be verified."},

@@ -50,7 +50,7 @@ Thirteen signals. Each one ends as a hit, a clear or an unknown.
 
 | | Signal | The question it answers |
 |---|---|---|
-| S1 | Domain age | When was the domain registered, according to the registry itself? |
+| S1 | Domain age | When was the domain registered, according to the registry itself, or first seen by public archives? |
 | S2 | Fake locality | Does the shop present itself as local while the company is abroad? |
 | S3 | Company number | Does the registration number exist in the official register? |
 | S4 | Domain holder | Is the domain held by the company named on the site? |
@@ -77,8 +77,9 @@ it lowers the coverage, and a shop Vigie could not check enough is never shown g
 - **Explainable.** Every verdict comes with its reasons, written by the server from fixed sentences.
 - **Deterministic.** The verdict is computed by code. The optional model layer may add a reason for
   suspicion; it can never remove one.
-- **Private.** Only the site's address is sent, never the page you are on. The server stores token hashes
-  and a result cache, nothing about who asked.
+- **Private.** Only the site's address is sent, never the page you are on. The server passes on nothing
+  but the shop's domain name and company number, to the registries and public archives it asks. It
+  stores token hashes and a result cache, nothing about who asked.
 - **Guarded.** The fetcher refuses private addresses and your server's own, so a check cannot be turned
   against your network.
 
@@ -130,6 +131,7 @@ The report gives the verdict, the score, the share of checks that could be run, 
 | `VIGIE_DB_PATH` | `/data/vigie.db` in the image | SQLite file: token hashes and the result cache (site, result, dates; nothing about who asked). Required to serve |
 | `VIGIE_TRUSTED_PROXIES` | – | Networks of the reverse proxy in front, so the real client address is used |
 | `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
+| `VIGIE_HISTORY` | `on` | When a registry publishes no registration date, ask the Wayback Machine and the certificate logs (crt.sh) when the domain was first seen. Only the domain name is sent. `off` disables it |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 
 The model layer has its own variables: see [Deployment](docs/DEPLOY.md).

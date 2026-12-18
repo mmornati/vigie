@@ -6,9 +6,11 @@
     "S3": "clear/vat_verified",
     "S13": "clear",
     "S6": "clear",
-    "S1": "clear"
+    "S1": "clear/domain_seen_over_a_year",
+    "S8": "clear",
+    "S9": "clear",
+    "S10": "clear"
   },
-  "known_gap": "C: the .de registry has no RDAP service, so the domain age is unknown",
   "mx": [
     "werkstatt-fixture.de"
   ],
@@ -36,6 +38,12 @@
     },
     "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/DE/vat/123456789": {
       "file": "vies.json"
+    },
+    "https://web.archive.org/cdx/search/cdx?fl=timestamp&limit=1&output=json&url=werkstatt-fixture.de": {
+      "file": "wayback.json"
+    },
+    "https://crt.sh/?output=json&q=werkstatt-fixture.de": {
+      "file": "crtsh.json"
     }
   }
 }

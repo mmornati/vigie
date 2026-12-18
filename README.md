@@ -46,7 +46,8 @@ personal token, and nobody else can use your server.
 
 ## What it looks at
 
-Thirteen signals. Each one ends as a hit, a clear or an unknown.
+Thirteen signals. Each one ends as a hit, a clear or an unknown. Shops are read in French, English, German,
+Italian, Spanish and Dutch; in another language, what depends on the wording is reported as unknown.
 
 | | Signal | The question it answers |
 |---|---|---|
@@ -116,8 +117,7 @@ go build -o vigie ./cmd/vigie
 ```
 
 The report gives the verdict, the score, the share of checks that could be run, and one line per signal.
-Binaries for Linux and macOS are attached to each [release](https://github.com/mmornati/vigie/releases).
-`-json` prints the raw report. Prebuilt binaries are attached to each
+`-json` prints the raw report, `-refresh` ignores a cached result. Prebuilt binaries are attached to each
 [release](https://github.com/mmornati/vigie/releases).
 
 </details>
@@ -162,7 +162,8 @@ OpenRouter. `vigie eval` measures a model on the repository's fixtures before yo
 
 - [Use it](docs/USAGE.md): the extension, the phone, the command line
 - [Deployment](docs/DEPLOY.md): the checklist, Compose, Coolify
-- [API](docs/API.md): the endpoint, errors, limits, tokens
+- [API](docs/API.md): the endpoint, errors, limits, tokens, usage figures
+- [Known networks](docs/NETWORKS.md): what the server learns by itself, and your own list
 - [Design and plan](docs/PLAN.md): every signal, its weight and why; the threat model
 
 ## Repository

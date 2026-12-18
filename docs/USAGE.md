@@ -42,7 +42,18 @@ On the machine where Vigie is built, no server or token is needed:
 ./vigie check -lang en https://shop.example/
 ```
 
-`-json` prints the raw report. Against a running server, from anywhere:
+`-json` prints the raw report; `-refresh` reads the site again when a recent result is cached. Other
+commands for whoever runs the server:
+
+| Command | What it does |
+|---|---|
+| `vigie token add <name>`, `list`, `revoke <id>` | personal tokens ([API](API.md#tokens)) |
+| `vigie stats` | how many answers were given, by verdict ([API](API.md#usage-figures)) |
+| `vigie fingerprint <url>` | what could tie a shop to others, as an entry for [your list](NETWORKS.md) |
+| `vigie record -out <dir> <url>` | saves what a check read, as a fixture to reproduce a wrong verdict |
+| `vigie eval` | the verdicts on the repository's invented shops |
+
+Against a running server, from anywhere:
 
 ```bash
 curl -s https://vigie.example/v1/check -H "Authorization: Bearer $VIGIE_TOKEN" -H "Content-Type: application/json" -d '{"url":"https://shop.example/","lang":"en"}'

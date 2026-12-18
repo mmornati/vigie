@@ -29,6 +29,9 @@ personal token and reaches it from where they already are.
    never remove one.
 5. You get a verdict, a score, the coverage and the reasons, in French or English.
 
+Shops are read in French, English, German, Italian, Spanish and Dutch. In another language, what depends on
+the wording is reported as unknown, never as fine.
+
 The [animated diagram](https://mmornati.github.io/vigie/flow/) plays these steps one by one, and the
 [video](https://mmornati.github.io/vigie/video/vigie/) tells the story in seventy seconds.
 

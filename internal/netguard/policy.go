@@ -51,6 +51,11 @@ type Policy struct {
 	// Extra holds additional denied prefixes, typically the server's own
 	// public addresses (VIGIE_DENY_IPS).
 	Extra []netip.Prefix
+	// IPv4Only refuses every IPv6 destination. On a home network the
+	// devices of the house have global IPv6 addresses, which no list of
+	// private ranges can tell from a shop's: an executor there reads over
+	// IPv4, where the house is behind one address.
+	IPv4Only bool
 }
 
 // Check returns nil when addr is a public unicast address that is not
@@ -64,6 +69,9 @@ func (p Policy) Check(addr netip.Addr) error {
 	}
 	// ::ffff:127.0.0.1 must be judged as 127.0.0.1.
 	addr = addr.Unmap()
+	if addr.Is6() && p.IPv4Only {
+		return fmt.Errorf("%w: IPv6 is not used here", ErrBlocked)
+	}
 	if addr.Is6() && !globalUnicastV6.Contains(addr) {
 		return fmt.Errorf("%w: %s is not global unicast", ErrBlocked, addr)
 	}
@@ -81,6 +89,8 @@ func (p Policy) Check(addr netip.Addr) error {
 }
 
 // ParseDenyList parses a comma-separated list of addresses or CIDR prefixes.
+// A bare IPv6 address stands for its /64: a network is given a prefix, not
+// one address, and its other devices live in the same one.
 func ParseDenyList(s string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, item := range splitAndTrim(s) {
@@ -93,7 +103,11 @@ func ParseDenyList(s string) ([]netip.Prefix, error) {
 			return nil, fmt.Errorf("invalid address or prefix %q", item)
 		}
 		addr = addr.Unmap()
-		out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+		bits := addr.BitLen()
+		if addr.Is6() {
+			bits = 64
+		}
+		out = append(out, netip.PrefixFrom(addr, bits).Masked())
 	}
 	return out, nil
 }

@@ -103,6 +103,7 @@ func (c *Client) Run(ctx context.Context) {
 func (c *Client) work(ctx context.Context) {
 	backoff := backoffFirst
 	for ctx.Err() == nil {
+		asked := time.Now()
 		job, ok, err := c.poll(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -119,11 +120,20 @@ func (c *Client) work(ctx context.Context) {
 		}
 		backoff = backoffFirst
 		if !ok {
+			// An honest server holds an empty poll for seconds. One that
+			// answers at once is not allowed to make this loop spin.
+			if time.Since(asked) < time.Second && !pause(ctx, time.Second) {
+				return
+			}
 			continue
 		}
 		res := Result{ID: job.ID}
 		start := time.Now()
-		if allowed, _ := c.limit.Hit("jobs", start); allowed {
+		allowed, _ := c.limit.Hit("jobs", start)
+		if !allowed && !pause(ctx, 2*time.Second) {
+			return
+		}
+		if allowed {
 			jctx, cancel := context.WithTimeout(ctx, JobWait-5*time.Second)
 			rep, cerr := c.Check(jctx, job.URL)
 			cancel()
@@ -195,4 +205,14 @@ func redact(err error) string {
 		return ue.Op + ": " + ue.Err.Error()
 	}
 	return err.Error()
+}
+
+// pause waits for d and reports whether the work goes on.
+func pause(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-time.After(d):
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }

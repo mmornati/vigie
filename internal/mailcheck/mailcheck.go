@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mmornati/vigie/internal/netguard"
 )
 
 // Outcome is the result for one address.
@@ -64,6 +66,12 @@ func (c *Checker) Check(ctx context.Context, address string) Outcome {
 		return Inconclusive
 	}
 	domain := strings.ToLower(address[at+1:])
+	// The address comes from a page. A name that is not a public one
+	// (nas.lan, fritz.box) is not looked up: on a home network the answer
+	// would tell the page's author what exists there.
+	if _, err := netguard.ParseTarget("https://" + domain + "/"); err != nil {
+		return Inconclusive
+	}
 	hosts, state := c.mailHosts(ctx, domain)
 	if state != Deliverable {
 		return state

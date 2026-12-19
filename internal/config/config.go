@@ -26,6 +26,8 @@ type Config struct {
 	// DenyIPs are extra addresses the fetcher must never contact, typically
 	// this server's own public addresses (plan 5.2).
 	DenyIPs []netip.Prefix
+	// IPv4Only makes the fetcher ignore IPv6. Set by the executor.
+	IPv4Only bool
 	// DBPath is the SQLite file holding tokens and the cache. The server
 	// refuses to start without it; "vigie check" runs without.
 	DBPath string

@@ -11,7 +11,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 128
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 1.0
     # Nothing listens: the image's HTTP health check does not apply.
     healthcheck:
@@ -20,12 +20,23 @@ services:
       VIGIE_CENTRAL_URL: "${VIGIE_CENTRAL_URL:?set VIGIE_CENTRAL_URL, e.g. https://vigie.example}"
       # Created on the central server with `vigie token executor <name>`.
       VIGIE_EXECUTOR_TOKEN: "${VIGIE_EXECUTOR_TOKEN:?set VIGIE_EXECUTOR_TOKEN}"
-      # This network's own public addresses: never fetched from. Private and
-      # local ranges are always refused, with or without this list.
-      VIGIE_DENY_IPS: "${VIGIE_DENY_IPS:?set VIGIE_DENY_IPS to this network's public IPv4 and IPv6}"
+      # This network's own public addresses: never fetched from, so that no
+      # site can point the executor at the router's outside face. Private
+      # and local ranges are always refused, with or without this list; the
+      # executor does not start when it is empty. An IPv6 address stands for
+      # its /64; give the whole prefix of the line if it is wider.
+      VIGIE_DENY_IPS: "${VIGIE_DENY_IPS:?set VIGIE_DENY_IPS to this network's public IPv4 address and IPv6 prefix}"
+      # IPv6 stays off: the devices of a home have global IPv6 addresses that
+      # nothing tells from a shop's. "on" only on a network where that is
+      # not true.
+      VIGIE_EXECUTOR_IPV6: "${VIGIE_EXECUTOR_IPV6:-off}"
       VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
       VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
       VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"
+    # Public resolvers, not the router's: the names of the home network
+    # (nas.lan, a split-horizon domain) are never resolved, so no site can
+    # learn which ones exist.
+    dns: ["${VIGIE_DNS_1:-1.1.1.1}", "${VIGIE_DNS_2:-9.9.9.9}"]
     networks: [executor]
 
 networks:

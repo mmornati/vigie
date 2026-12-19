@@ -61,3 +61,36 @@ func TestPolicyExtra(t *testing.T) {
 		t.Error("expected an error for a malformed deny list")
 	}
 }
+
+func TestIPv4OnlyRefusesEveryIPv6Address(t *testing.T) {
+	p := Policy{IPv4Only: true}
+	for _, s := range []string{"2606:4700:4700::1111", "2a01:e0a:1234:5678::10", "::1"} {
+		if err := p.Check(netip.MustParseAddr(s)); !errors.Is(err, ErrBlocked) {
+			t.Errorf("%s should be refused, got %v", s, err)
+		}
+	}
+	for _, s := range []string{"8.8.8.8", "::ffff:8.8.8.8"} {
+		if err := p.Check(netip.MustParseAddr(s)); err != nil {
+			t.Errorf("%s is IPv4 and should pass: %v", s, err)
+		}
+	}
+}
+
+func TestDeniedIPv6AddressCoversItsNetwork(t *testing.T) {
+	extra, err := ParseDenyList("2a01:e0a:1234:5678:aaaa:bbbb:cccc:dddd, 198.51.100.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Policy{Extra: extra}
+	// Another device of the same /64.
+	if err := p.Check(netip.MustParseAddr("2a01:e0a:1234:5678::42")); !errors.Is(err, ErrBlocked) {
+		t.Errorf("the rest of the /64 should be denied, got %v", err)
+	}
+	if err := p.Check(netip.MustParseAddr("2a01:e0a:1234:9999::42")); err != nil {
+		t.Errorf("another network should pass: %v", err)
+	}
+	// IPv4 stays one address.
+	if err := p.Check(netip.MustParseAddr("8.8.4.4")); err != nil {
+		t.Errorf("8.8.4.4 should pass: %v", err)
+	}
+}

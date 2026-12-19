@@ -201,3 +201,32 @@ func TestClassifyNonSMTPError(t *testing.T) {
 		t.Error("a full mailbox exists: not a rejection")
 	}
 }
+
+// countingDNS notes that it was asked.
+type countingDNS struct {
+	fakeDNS
+	asked int
+}
+
+func (d *countingDNS) LookupMX(ctx context.Context, name string) ([]*net.MX, error) {
+	d.asked++
+	return d.fakeDNS.LookupMX(ctx, name)
+}
+
+func (d *countingDNS) LookupHost(ctx context.Context, host string) ([]string, error) {
+	d.asked++
+	return d.fakeDNS.LookupHost(ctx, host)
+}
+
+func TestNamesOfAPrivateNetworkAreNotLookedUp(t *testing.T) {
+	dns := &countingDNS{fakeDNS: fakeDNS{hosts: map[string][]string{"nas.lan": {"192.168.1.20"}}}}
+	c := &Checker{DNS: dns}
+	for _, address := range []string{"contact@nas.lan", "a@diskstation.home", "a@router", "a@192.168.1.1", "a@localhost"} {
+		if got := c.Check(context.Background(), address); got != Inconclusive {
+			t.Errorf("%s: %v, want inconclusive", address, got)
+		}
+	}
+	if dns.asked != 0 {
+		t.Errorf("the resolver was asked %d times about names that are not public", dns.asked)
+	}
+}

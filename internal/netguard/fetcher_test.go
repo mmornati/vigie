@@ -390,3 +390,24 @@ func TestConcurrentSmallPagesDoNotExhaustByteBudget(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestIPv4OnlyReadsADualStackSiteOverIPv4(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "ok")
+	}))
+	defer srv.Close()
+	res := &fakeResolver{answers: map[string][][]string{
+		// The IPv6 address is a device of the house: never dialled.
+		"shop.example.com":   {{"2a01:e0a:1234:5678::10", "127.0.0.1"}},
+		"v6only.example.com": {{"2a01:e0a:1234:5678::10"}},
+	}}
+	f := newLocalFetcher(t, srv, res)
+	f.ipv4Only = true
+	if _, err := f.NewSession(10, 1<<20).Get(context.Background(), shopURL(srv, "/")); err != nil {
+		t.Fatalf("dual-stack site: %v", err)
+	}
+	if _, err := f.resolveAllowed(context.Background(), "v6only.example.com"); !errors.Is(err, ErrBlocked) {
+		t.Fatalf("a name with IPv6 only should be refused, got %v", err)
+	}
+}

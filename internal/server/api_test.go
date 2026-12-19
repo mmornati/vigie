@@ -271,9 +271,14 @@ func TestFailedAuthenticationLockout(t *testing.T) {
 			t.Fatalf("attempt %d: %d", i, rec.Code)
 		}
 	}
-	// Locked out: even the right token is not examined.
-	if rec := hn.post(body, attacker, bearer(goodToken)); rec.Code != http.StatusTooManyRequests {
+	// Locked out: the next wrong token is refused before it is counted.
+	if rec := hn.post(body, attacker, bearer("vg_00000000_"+strings.Repeat("y", 43))); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("locked-out client got %d", rec.Code)
+	}
+	// An address is shared (a proxy, a carrier): the right token coming
+	// from the same one still works, or anybody could lock the family out.
+	if rec := hn.post(body, attacker, bearer(goodToken)); rec.Code != http.StatusOK {
+		t.Fatalf("valid token behind the locked-out address got %d", rec.Code)
 	}
 	// Someone else is not affected.
 	if rec := hn.post(body, bearer(goodToken)); rec.Code != http.StatusOK {

@@ -153,6 +153,12 @@ on another network. The central server keeps everything else.
 - **State**: the central server notes, per executor token, when it last asked for work, the
   version it runs and how many jobs it returned or failed, never which sites.
   `vigie executors` prints it from the database, so it works beside a running server.
+- **Inside a home network** (found by the security review of v0.5.0): the executor reads over
+  IPv4 only (the devices of a home have global IPv6 addresses), refuses to start without
+  `VIGIE_DENY_IPS` (the router's outside address), uses public resolvers so that local names are
+  never resolved, and the mail check looks up public names only. A remote report may use only
+  the reason codes this server has sentences for, and short tokens or listed brands as
+  parameters. An executor that gets instant empty answers waits a second between polls.
 - **Limits of the first version**: the model layer and the network memory (S11) apply to
   sites read by the central server only; a remotely read report says so (`remote: true`).
 

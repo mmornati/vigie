@@ -70,7 +70,8 @@ models are still working: check the same site again later to get their additions
 | 503 | `busy` | Too many analyses running; see `Retry-After` |
 
 Limits: 30 checks per hour per token; 10 failed authentications per minute per client address, after which
-that address is refused for the rest of the minute; 4 analyses at a time; one analysis per site at a time.
+that address's wrong tokens are refused for the rest of the minute (a valid token from the same address still
+works: addresses are shared); 4 analyses at a time; one analysis per site at a time.
 
 `links` lead to what other people say about the site, on fixed third-party services. The server does not
 read those pages and they play no part in the score: a client shows them for the person to open.

@@ -1,0 +1,84 @@
+# Brands that are widely counterfeited or sold by fake outlets: fashion,
+# leather goods, shoes, watches, eyewear and a few others. One name per line,
+# as the brand writes it; "Name = Other spelling" adds a spelling.
+#
+# A name that is also a common word or first name (Celine, Coach, Guess,
+# Diesel, Sandro, Chloé…) is left out on purpose: product titles use them
+# for other things. Finding a brand here proves nothing alone: signal S15
+# only counts it against a seller that is not identified.
+Adidas
+Alexander McQueen
+Arc'teryx = Arcteryx
+Balenciaga
+Balmain
+Barbour
+Birkenstock
+Bottega Veneta
+Breitling
+Burberry
+Bvlgari = Bulgari
+Canada Goose
+Carhartt
+Cartier
+Chanel
+Christian Louboutin = Louboutin
+Dior = Christian Dior
+Dolce & Gabbana = Dolce Gabbana
+Dr. Martens = Dr Martens = Doc Martens
+Dsquared2
+Dyson
+Fendi
+Fjällräven = Fjallraven
+Givenchy
+Golden Goose
+Gucci
+Hermès
+Hugo Boss
+Isabel Marant
+Jacquemus
+Jimmy Choo
+Kenzo
+Lacoste
+Lancel
+Loewe
+Longchamp
+Louis Vuitton
+Maison Margiela
+Marc Jacobs
+Max Mara
+Michael Kors
+Miu Miu
+Moncler
+Moose Knuckles
+Mulberry
+New Balance
+Nike
+Oakley
+Off-White
+Palm Angels
+Pandora
+Parajumpers = PJS
+Patagonia
+Philipp Plein
+Polo Ralph Lauren = Ralph Lauren
+Prada
+Ray-Ban
+Rolex
+Saint Laurent = Yves Saint Laurent
+Salomon
+Stone Island
+Swarovski
+Tag Heuer
+The Kooples
+The North Face
+Tiffany & Co = Tiffany and Co
+Timberland
+Tommy Hilfiger
+Tory Burch
+UGG
+Valentino Garavani
+Van Cleef & Arpels
+Versace
+Vivienne Westwood
+Woolrich
+Zadig & Voltaire = Zadig et Voltaire

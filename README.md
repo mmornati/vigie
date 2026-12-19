@@ -46,7 +46,7 @@ personal token, and nobody else can use your server.
 
 ## What it looks at
 
-Thirteen signals. Each one ends as a hit, a clear or an unknown. Shops are read in French, English, German,
+Fourteen signals. Each one ends as a hit, a clear or an unknown. Shops are read in French, English, German,
 Italian, Spanish and Dutch; in another language, what depends on the wording is reported as unknown.
 
 | | Signal | The question it answers |
@@ -64,6 +64,7 @@ Italian, Spanish and Dutch; in another language, what depends on the wording is 
 | S11 | Known networks | Does it share a company number or an advertising account with a shop already found at high risk, or with your own list? |
 | S13 | Legal entity | Is the seller identified, and does a French shop state what the law requires? |
 | S14 | Catalogue age | A whole catalogue created recently, on a shop that claims years of history? |
+| S15 | Brand goods | Goods of widely counterfeited brands, sold by a seller nobody can identify? |
 
 Plain code turns the signals into a score out of 100 and a verdict: **High risk**, **Caution**,
 **No worrying signal**, **Established site** or **Could not analyse**. An unknown is never a silent pass:

@@ -152,6 +152,7 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 | S11 | Matches a known network | local list + fingerprints, see 3.6 | 25 hard / 5 soft | |
 | S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. On a shop presented as French and written in French, a seller who is named but whose legal notice and terms leave out at least three of the four statements the law requires of every seller (registration number, host, right of withdrawal, consumer mediator) is a hit of 10 (`legal_mentions_missing`), which is not a hard finding. One or two missing are common on honest small shops and count for nothing. When only the home page could be read, the signal is `unknown`, unless the site itself answered "not found" for both its legal notice and its terms (on Shopify, the standard policy addresses): then the shop has no legal notice, and that is the hit. |
 | S14 | Whole catalogue created in the last 90 days while the shop claims years of history | product `created_at` | 10 | New. Needs product data, else `unknown`. |
+| S15 | Goods of widely counterfeited brands sold by a seller that is not identified | product titles (Shopify, WooCommerce feeds); the article a client names | 20 | New. `data/brands.txt` lists brands that are widely counterfeited; names that are also common words or first names are left out. A catalogue counts when it names at least two of them, or one in a third of its products. That is a hit only when S1 found a young or re-registered domain, or S13 found no legal entity (`brand_goods_unverified_seller`): a brand's own shop and its retailers, identified and on an old domain, are `clear`. A shop that publishes no list of articles carries no weight for this signal. A client may name the article the person is looking at (title and declared brand, see 5.6): an article of a listed brand on such a shop is the same finding (`brand_article_unverified_seller`), added to the answer of that check only and never cached. Not a hard finding. The brand names shown come from the list, never from the shop. |
 
 #### 3.2.1 Domain age without a registry date
 
@@ -317,7 +318,7 @@ persons, no raw e-mail addresses or phone numbers (hashes instead). Each entry c
 
 ### 3.7 Score and verdict
 
-- `score = max(0, 100 − Σ penalties)`. Maximum possible penalty: 245.
+- `score = max(0, 100 − Σ penalties)`. Maximum possible penalty: 265.
 - `coverage = Σ weights of signals in state hit/clear ÷ Σ weights of all signals`.
 - A signal that has nothing to say about a shop carries **no weight**: S2 on a shop that does not
   present itself as French, S11 when no network list is configured. It neither lowers the coverage,
@@ -694,8 +695,11 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
 
 ### 5.6 Privacy
 
-- Clients send as little as possible: the extension sends the tab's **origin** only, never the
-  path or query. Share-sheet clients send the full shared URL because it may be a redirector;
+- Clients send as little as possible: the extension sends the tab's **origin**, never the
+  path or query. When the person clicks it on a page that describes a product (schema.org
+  `Product`), it also sends that product's title and declared brand, cut to 200 characters,
+  for S15. The server keeps from them the names of listed brands only, for the time of the
+  request: they are not stored, cached or logged. Share-sheet clients send the full shared URL because it may be a redirector;
   the server reduces it to a domain and discards the rest.
 - Stored: domain, result, timestamps; digests of the fingerprints of the shops found at high
   risk (3.6), under a digest of their host; a count of answers per day and verdict. Not stored:

@@ -2,11 +2,13 @@ package signals
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/mmornati/vigie/internal/mailcheck"
 	"github.com/mmornati/vigie/internal/networks"
+	"github.com/mmornati/vigie/internal/products"
 	"github.com/mmornati/vigie/internal/registry"
 	"github.com/mmornati/vigie/internal/site"
 )
@@ -476,10 +478,106 @@ func CatalogueFreshness(ev Evidence) Result {
 }
 
 // All evaluates every signal in catalogue order.
+// brandWeight is what S15 weighs and costs.
+const brandWeight = 20
+
+// maxBrandsShown bounds the brand names given with the finding.
+const maxBrandsShown = 3
+
+// catalogueBrands returns the widely counterfeited brands a catalogue is
+// built on: at least two of them, or one that names a third of the products.
+// One article of a known brand in a general catalogue says nothing.
+func catalogueBrands(st *products.Stats) []string {
+	if st == nil || len(st.Brands) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(st.Brands))
+	for name := range st.Brands {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if st.Brands[names[i]] != st.Brands[names[j]] {
+			return st.Brands[names[i]] > st.Brands[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	if len(names) == 1 && (st.Brands[names[0]] < 3 || 3*st.Brands[names[0]] < st.Named) {
+		return nil
+	}
+	return names
+}
+
+// sellerNotIdentified is true when the two signals that say who sells, and
+// since when, found something: a domain that is young or was registered
+// again, or no legal entity behind the shop.
+func sellerNotIdentified(age, entity Result) bool {
+	return age.State == Hit || (entity.State == Hit && entity.Penalty >= 25)
+}
+
+func shown(names []string) []string {
+	if len(names) > maxBrandsShown {
+		names = names[:maxBrandsShown]
+	}
+	return names
+}
+
+// BrandGoods is S15: goods of widely counterfeited brands sold by a seller
+// that is not identified. The brand names it reports come from Vigie's own
+// list. An identified seller on an old domain is never a finding: brands
+// have their own shops and their authorised retailers.
+func BrandGoods(ev Evidence) Result {
+	const id, weight = "S15", brandWeight
+	if ev.Snapshot == nil {
+		return unknown(id, weight, "site_unreachable")
+	}
+	found := catalogueBrands(ev.Products)
+	switch {
+	case len(found) > 0 && sellerNotIdentified(DomainAge(ev), NoLegalEntity(ev)):
+		return hit(id, weight, brandWeight, "brand_goods_unverified_seller", map[string]any{"brands": shown(found)})
+	case len(found) > 0:
+		return clear(id, weight, "brand_goods_identified_seller")
+	case ev.Products != nil && ev.Products.Named > 0:
+		return clear(id, weight, "no_counterfeited_brand")
+	case ev.Snapshot.Platform == "shopify" || ev.Snapshot.Platform == "woocommerce":
+		// These shops publish the list of what they sell: it did not answer.
+		return unknown(id, weight, "no_product_titles")
+	}
+	// No list of articles to read on this kind of shop: the signal has
+	// nothing to say, unless a client names the article being looked at.
+	return notApplicable(id, "no_article_list")
+}
+
+// WithArticle adds to results what the article a person is looking at says:
+// named are the listed brands its title or brand field names. An article of
+// such a brand, on a shop whose seller is not identified, is the S15 finding
+// even when the catalogue could not be read. It returns results unchanged
+// when the article adds nothing. The input is never modified.
+func WithArticle(results []Result, named []string) ([]Result, bool) {
+	var age, entity Result
+	at := -1
+	for i, r := range results {
+		switch r.ID {
+		case "S1":
+			age = r
+		case "S13":
+			entity = r
+		case "S15":
+			at = i
+		}
+	}
+	if len(named) == 0 || at < 0 || results[at].State == Hit || results[at].Code == "site_unreachable" || !sellerNotIdentified(age, entity) {
+		return results, false
+	}
+	out := append([]Result(nil), results...)
+	out[at] = hit("S15", brandWeight, brandWeight, "brand_article_unverified_seller", map[string]any{"brands": shown(named)})
+	return out, true
+}
+
 func All(ev Evidence) []Result {
 	return []Result{
 		DomainAge(ev), DeceptiveLocality(ev), CompanyID(ev), RegistrantMismatch(ev),
 		Discounts(ev), NoPhone(ev), ContactEmail(ev), Returns(ev), ShippingOrigin(ev),
 		ClosingStory(ev), KnownNetwork(ev), NoLegalEntity(ev), CatalogueFreshness(ev),
+		BrandGoods(ev),
 	}
 }

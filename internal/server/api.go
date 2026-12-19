@@ -86,7 +86,16 @@ type checkRequest struct {
 	Lang string `json:"lang"`
 	// Refresh reads the site again instead of answering from the cache.
 	Refresh bool `json:"refresh"`
+	// Product is what the client read on the product page the person has
+	// open: nothing but its title and the brand it declares.
+	Product *struct {
+		Name  string `json:"name"`
+		Brand string `json:"brand"`
+	} `json:"product"`
 }
+
+// maxProductField bounds each field of the product a client describes.
+const maxProductField = 300
 
 type signalView struct {
 	ID      string         `json:"id"`
@@ -215,6 +224,9 @@ func (a *api) handleCheck(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if req.Refresh {
 		ctx = check.WithRefresh(ctx)
+	}
+	if p := req.Product; p != nil && len(p.Name) <= maxProductField && len(p.Brand) <= maxProductField {
+		ctx = check.WithArticle(ctx, check.Article{Name: p.Name, Brand: p.Brand})
 	}
 	rep, err := a.Checker.Check(ctx, req.URL)
 	if err != nil {

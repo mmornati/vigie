@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { ageOf, errorKey, normalizeServer, originOf, parseReport, pickLang, sortSignals, t, tokenToSave, validToken } from "../lib.js";
+import { ageOf, checkBody, errorKey, normalizeServer, originOf, parseReport, pickLang, productOf, sortSignals, t, tokenToSave, validToken } from "../lib.js";
 
 const dir = new URL("../", import.meta.url);
 const read = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -78,9 +78,11 @@ test("errors and languages", () => {
 test("manifest asks for nothing it does not need", () => {
   const m = JSON.parse(read("manifest.json"));
   assert.equal(m.manifest_version, 3);
-  assert.deepEqual(m.permissions.sort(), ["activeTab", "storage"]);
+  // "scripting" with "activeTab" reads the open page once, when the person
+  // clicks the extension, to see which product it shows.
+  assert.deepEqual(m.permissions.sort(), ["activeTab", "scripting", "storage"]);
   assert.equal(m.host_permissions, undefined, "no site access is granted at install time");
-  assert.equal(m.content_scripts, undefined, "the extension never runs inside pages");
+  assert.equal(m.content_scripts, undefined, "the extension never runs in a page the person did not ask about");
   assert.equal(m.background, undefined);
   assert.equal(m.content_security_policy, undefined, "the strict MV3 default applies");
   for (const p of m.optional_host_permissions) assert.notEqual(p, "<all_urls>");
@@ -104,7 +106,7 @@ test("pages never build HTML from data or run inline code", () => {
 
 test("the request cannot leak the token", () => {
   const src = read("popup.js");
-  for (const needed of ['redirect: "error"', 'credentials: "omit"', 'referrerPolicy: "no-referrer"', "url: origin"]) {
+  for (const needed of ['redirect: "error"', 'credentials: "omit"', 'referrerPolicy: "no-referrer"', "checkBody(origin, lang, refresh, product)"]) {
     assert.ok(src.includes(needed), `popup.js lacks ${needed}`);
   }
   assert.ok(!src.includes("console."), "nothing is logged");
@@ -152,6 +154,33 @@ test("the age of a cached answer is shown, never trusted", () => {
 
 test("the popup can ask for a fresh analysis, and only then", () => {
   const popup = read("popup.js");
-  assert.match(popup, /refresh \? \{ url: origin, lang, refresh: true \} : \{ url: origin, lang \}/);
+  assert.match(popup, /checkBody\(origin, lang, refresh, product\)/);
+  assert.deepEqual(checkBody("https://shop.example.com/", "en", true, null), { url: "https://shop.example.com/", lang: "en", refresh: true });
   assert.match(read("popup.html"), /<button id="recheck" type="button" hidden>/);
+});
+
+test("only the title and the brand of a product page are kept", () => {
+  const ld = (o) => JSON.stringify(o);
+  const product = {
+    "@context": "https://schema.org", "@type": "Product", name: "  Zadig & Voltaire -\n Sac sunny  ",
+    brand: { "@type": "Brand", name: "Ma boutique" }, sku: "A-1", description: "Long text",
+    offers: { "@type": "Offer", price: "139.00", priceCurrency: "EUR", url: "https://shop.example.com/products/x?ref=42" },
+  };
+  assert.deepEqual(productOf({ ld: [ld({ "@type": "Organization", name: "Shop" }), ld(product)] }),
+    { name: "Zadig & Voltaire - Sac sunny", brand: "Ma boutique" });
+  assert.deepEqual(productOf({ ld: [ld({ "@graph": [{ "@type": "WebSite" }, { "@type": ["Product", "Thing"], name: "Sac", brand: "Atelier" }] })] }),
+    { name: "Sac", brand: "Atelier" });
+  assert.deepEqual(productOf({ ld: ["not json"], ogType: "product", ogTitle: "Baskets" }), { name: "Baskets", brand: "" });
+  assert.equal(productOf({ ld: [ld(product)] }).name.length <= 200, true);
+  assert.equal(productOf({ ld: [ld({ "@type": "Product", name: "x".repeat(900) })] }).name.length, 200);
+  for (const raw of [null, undefined, "x", {}, { ld: "x" }, { ld: [ld({ "@type": "Organization", name: "Shop" })] },
+    { ld: [], ogType: "website", ogTitle: "Accueil" }, { ld: [ld({ "@type": "Product", name: 42, brand: { name: {} } })] }]) {
+    assert.equal(productOf(raw), null, JSON.stringify(raw));
+  }
+});
+
+test("the request names a product only when there is one", () => {
+  assert.deepEqual(checkBody("https://shop.example.com/", "fr", false, null), { url: "https://shop.example.com/", lang: "fr" });
+  assert.deepEqual(checkBody("https://shop.example.com/", "fr", true, { name: "Sac", brand: "" }),
+    { url: "https://shop.example.com/", lang: "fr", refresh: true, product: { name: "Sac", brand: "" } });
 });

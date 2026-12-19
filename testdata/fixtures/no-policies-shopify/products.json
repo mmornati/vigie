@@ -1,0 +1,108 @@
+{
+ "products": [
+  {
+   "id": 1000,
+   "title": "Atelier Nord - Sac en cuir noir",
+   "handle": "article-0",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-21T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "189.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1001,
+   "title": "Golden Goose - Baskets à étoile",
+   "handle": "article-1",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-22T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "159.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1002,
+   "title": "Isabel Marant - Bottines noires",
+   "handle": "article-2",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-23T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "149.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1003,
+   "title": "Zadig & Voltaire - Sac bandoulière",
+   "handle": "article-3",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-24T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "139.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1004,
+   "title": "Golden Goose - Baskets à paillettes",
+   "handle": "article-4",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-25T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "159.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1005,
+   "title": "Doudoune à capuche olive",
+   "handle": "article-5",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-21T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "249.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1006,
+   "title": "Isabel Marant - Pull à logo",
+   "handle": "article-6",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-22T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "99.00",
+     "compare_at_price": null
+    }
+   ]
+  },
+  {
+   "id": 1007,
+   "title": "Écharpe en laine grise",
+   "handle": "article-7",
+   "vendor": "Ma boutique",
+   "created_at": "2026-11-23T10:00:00+01:00",
+   "variants": [
+    {
+     "price": "39.00",
+     "compare_at_price": null
+    }
+   ]
+  }
+ ]
+}

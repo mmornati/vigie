@@ -1,4 +1,4 @@
-import { ageOf, errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
+import { ageOf, checkBody, errorKey, originOf, parseReport, pickLang, productOf, t, validToken } from "./lib.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const lang = pickLang(navigator.language);
@@ -57,6 +57,45 @@ function askForSetup() {
   button.addEventListener("click", () => api.runtime.openOptionsPage());
 }
 
+// Runs in the page the person has open, when they click the extension. It
+// only collects what the page says about the product it shows; lib.js keeps
+// the title and the brand and drops the rest before anything is sent.
+function readPage() {
+  const meta = (p) => document.querySelector(`meta[property="${p}"]`)?.content || "";
+  const ld = [];
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    if (ld.length >= 20) break;
+    if (s.textContent.length <= 200000) ld.push(s.textContent);
+  }
+  return { ld, ogType: meta("og:type"), ogTitle: meta("og:title") };
+}
+
+async function productOfTab(tab) {
+  try {
+    const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPage });
+    return productOf(res?.result);
+  } catch {
+    // Pages the browser protects, or a browser without the permission: the
+    // shop is checked without the article.
+    return null;
+  }
+}
+
+function send(server, token, body, signal) {
+  return fetch(server + "/v1/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify(body),
+    // The token must never follow a redirect to another address, and no
+    // cookie or referrer accompanies the request.
+    redirect: "error",
+    credentials: "omit",
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    signal,
+  });
+}
+
 async function main(refresh = false) {
   const { server, token } = await api.storage.local.get(["server", "token"]);
   if (!server || !validToken(token)) return askForSetup();
@@ -67,22 +106,16 @@ async function main(refresh = false) {
 
   status("checking");
   $("result").hidden = true;
+  const product = await productOfTab(tab);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 50000);
   let response;
   try {
-    response = await fetch(server + "/v1/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(refresh ? { url: origin, lang, refresh: true } : { url: origin, lang }),
-      // The token must never follow a redirect to another address, and no
-      // cookie or referrer accompanies the request.
-      redirect: "error",
-      credentials: "omit",
-      cache: "no-store",
-      referrerPolicy: "no-referrer",
-      signal: abort.signal,
-    });
+    response = await send(server, token, checkBody(origin, lang, refresh, product), abort.signal);
+    // A server older than 0.3 refuses a request that names a product.
+    if (response.status === 400 && product) {
+      response = await send(server, token, checkBody(origin, lang, refresh, null), abort.signal);
+    }
   } catch {
     return status("errNetwork");
   } finally {

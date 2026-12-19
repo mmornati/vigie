@@ -19,3 +19,9 @@ var TrancoTop100k string
 //
 //go:embed networks.json
 var Networks []byte
+
+// Brands is the list of widely counterfeited brands read by signal S15, one
+// per line (see the comment at the top of the file).
+//
+//go:embed brands.txt
+var Brands string

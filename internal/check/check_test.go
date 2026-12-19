@@ -792,3 +792,47 @@ func TestPagesTheSiteSaysItDoesNotHave(t *testing.T) {
 		t.Errorf("S8 on a shop that refuses its pages = %+v", s)
 	}
 }
+
+// The article a person is looking at can add the S15 finding to the answer
+// of that check. The shop's cached report is not changed by it.
+func TestArticleOfACounterfeitedBrandOnAnUnidentifiedShop(t *testing.T) {
+	web := shellNL()
+	c := newChecker(t, web)
+	cache := &memCache{data: map[string][]byte{}, ttl: map[string]time.Duration{}}
+	c.Cache = cache
+	plain, err := c.Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := byID(plain)["S15"]; s.State == signals.Hit {
+		t.Fatalf("S15 without an article: %+v", s)
+	}
+	ctx := WithArticle(context.Background(), Article{Name: "Zadig & Voltaire - Sac sunny medium noir", Brand: "Ma boutique"})
+	rep, err := c.Check(ctx, "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := byID(rep)["S15"]
+	if s.State != signals.Hit || s.Code != "brand_article_unverified_seller" || !rep.Cached {
+		t.Errorf("S15 with an article: %+v cached=%v", s, rep.Cached)
+	}
+	if rep.Score != max(plain.Score-20, 0) {
+		t.Errorf("score %d, want %d less 20", rep.Score, plain.Score)
+	}
+	if raw := string(cache.data["boutique-fixture.fr"]); strings.Contains(raw, "brand_article") || strings.Contains(raw, "Zadig") {
+		t.Error("the article reached the cache")
+	}
+	again, err := c.Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil || byID(again)["S15"].State == signals.Hit || again.Score != plain.Score {
+		t.Errorf("the next check without an article: %+v %v", byID(again)["S15"], err)
+	}
+	// An article of no listed brand, and an honest shop, change nothing.
+	other, _ := c.Check(WithArticle(context.Background(), Article{Name: "Sac en toile"}), "https://boutique-fixture.fr/")
+	if byID(other)["S15"].State == signals.Hit {
+		t.Error("an article of no listed brand was counted")
+	}
+	honest, err := newChecker(t, honestFR()).Check(ctx, "https://atelier-fixture.fr/")
+	if err != nil || byID(honest)["S15"].State == signals.Hit {
+		t.Errorf("an identified seller: %+v %v", byID(honest)["S15"], err)
+	}
+}

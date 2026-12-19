@@ -23,7 +23,7 @@ personal token and reaches it from where they already are.
 1. You send the **address of the site** and your token. Never the page content.
 2. Vigie reads the shop's public pages through a guarded fetcher, and asks the domain registry and the
    company registers.
-3. **Thirteen signals** each end as a hit, a clear or an unknown. Plain code turns them into a score and a
+3. **Fourteen signals** each end as a hit, a clear or an unknown. Plain code turns them into a score and a
    verdict. Unknown lowers coverage; a shop that could not be checked enough is never green.
 4. Optionally, a model answers narrow questions about the pages. It may add a reason for suspicion and can
    never remove one.

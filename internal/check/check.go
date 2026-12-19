@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmornati/vigie/internal/brands"
 	"github.com/mmornati/vigie/internal/history"
 	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/legal"
@@ -63,6 +64,33 @@ func WithRefresh(ctx context.Context) context.Context {
 func Refreshing(ctx context.Context) bool {
 	fresh, _ := ctx.Value(refreshKey{}).(bool)
 	return fresh
+}
+
+type articleKey struct{}
+
+// Article is what a client says about the article a person is looking at:
+// its title and the brand its page declares. Only the names of listed
+// brands are kept from it; the text itself is not stored, cached or logged.
+type Article struct {
+	Name  string
+	Brand string
+}
+
+// WithArticle attaches the article being looked at to a check. It can add
+// one finding to the answer of this check; the cached report of the shop is
+// never changed by it.
+func WithArticle(ctx context.Context, a Article) context.Context {
+	named := brands.Match(a.Brand + " " + a.Name)
+	if len(named) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, articleKey{}, named)
+}
+
+// ArticleNamed reports whether ctx carries an article of a listed brand.
+func ArticleNamed(ctx context.Context) bool {
+	named, _ := ctx.Value(articleKey{}).([]string)
+	return len(named) > 0
 }
 
 // Memory is what a server remembers of the shops it found at high risk:
@@ -159,6 +187,9 @@ type Report struct {
 	Coverage  int              `json:"coverage"`
 	Signals   []signals.Result `json:"signals"`
 	CheckedAt time.Time        `json:"checked_at"`
+	// Established is true when the domain is old and widely visited, which
+	// sets soft findings aside. Kept so that a report can be scored again.
+	Established bool `json:"established,omitempty"`
 	// Cached is true when the report was served from the cache.
 	Cached bool `json:"cached"`
 	// Model says what the optional model layer did; nil when it is off.
@@ -199,6 +230,27 @@ type ModelInfo struct {
 // Check analyses the shop behind rawURL. It returns an error only when the
 // input itself is refused; collection failures become "unknown" signals.
 func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
+	rep, err := c.check(ctx, rawURL)
+	named, _ := ctx.Value(articleKey{}).([]string)
+	if err != nil || rep == nil || !rep.Reachable {
+		return rep, err
+	}
+	results, changed := signals.WithArticle(rep.Signals, named)
+	if !changed {
+		return rep, nil
+	}
+	// A copy: the report may be the one a background model call completes.
+	out := *rep
+	out.Signals = results
+	ev := scoring.Evaluate(out.Signals, out.Reachable, out.Established)
+	out.Verdict, out.Score, out.Coverage = ev.Verdict, ev.Score, int(math.Round(ev.Coverage*100))
+	// The notice a model wrote describes the report without this finding.
+	out.Summary = nil
+	return &out, nil
+}
+
+// check is Check without what the article being looked at adds.
+func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 	target, err := netguard.ParseTarget(rawURL)
 	if err != nil {
 		return nil, err
@@ -320,6 +372,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		out := scoring.Evaluate(r.Signals, r.Reachable, established)
 		r.Verdict, r.Score, r.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
 	}
+	rep.Established = established
 	score(rep)
 	// A caller that went away mid-check (a phone that closed the connection)
 	// cancelled the fetches still running: the report describes part of the

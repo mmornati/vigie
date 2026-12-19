@@ -34,6 +34,7 @@ func (f fakeVerifier) Verify(_ context.Context, plaintext string) (string, bool)
 
 type fakeChecker struct {
 	refreshes atomic.Int32
+	articles  atomic.Int32
 	cached    bool
 	calls     atomic.Int32
 	running   atomic.Int32
@@ -45,6 +46,10 @@ func (f *fakeChecker) Check(ctx context.Context, rawURL string) (*check.Report, 
 	f.calls.Add(1)
 	if check.Refreshing(ctx) {
 		f.refreshes.Add(1)
+	}
+	// An article of a listed brand leaves a mark in the context.
+	if check.ArticleNamed(ctx) {
+		f.articles.Add(1)
 	}
 	n := f.running.Add(1)
 	defer f.running.Add(-1)
@@ -456,5 +461,30 @@ func TestAnswersAreCountedWithoutSiteOrPerson(t *testing.T) {
 	counter.fail = true
 	if rec := hn.post(`{"url":"https://shop.example.com/"}`, bearer(goodToken)); rec.Code != http.StatusOK {
 		t.Errorf("status %d", rec.Code)
+	}
+}
+
+func TestProductOfTheOpenPageIsPassedOn(t *testing.T) {
+	hn := newHarness(t)
+	rec := hn.post(`{"url":"https://shop.example.com/","product":{"name":"Golden Goose - Superstar","brand":"Ma boutique"}}`, bearer(goodToken))
+	if rec.Code != http.StatusOK || hn.checker.articles.Load() != 1 {
+		t.Fatalf("a product of a listed brand: %d, articles=%d", rec.Code, hn.checker.articles.Load())
+	}
+	rec = hn.post(`{"url":"https://shop.example.com/","product":{"name":"Sac en toile"}}`, bearer(goodToken))
+	if rec.Code != http.StatusOK || hn.checker.articles.Load() != 1 {
+		t.Errorf("a product of no listed brand: %d, articles=%d", rec.Code, hn.checker.articles.Load())
+	}
+	long := strings.Repeat("Nike ", 100)
+	rec = hn.post(`{"url":"https://shop.example.com/","product":{"name":"`+long+`"}}`, bearer(goodToken))
+	if rec.Code != http.StatusOK || hn.checker.articles.Load() != 1 {
+		t.Errorf("an oversized product is ignored, not refused: %d, articles=%d", rec.Code, hn.checker.articles.Load())
+	}
+	for _, body := range []string{
+		`{"url":"https://shop.example.com/","product":"Nike"}`,
+		`{"url":"https://shop.example.com/","product":{"name":"Nike","price":12}}`,
+	} {
+		if rec = hn.post(body, bearer(goodToken)); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", body, rec.Code)
+		}
 	}
 }

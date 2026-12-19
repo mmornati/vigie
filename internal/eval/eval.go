@@ -19,6 +19,7 @@ import (
 	"github.com/mmornati/vigie/internal/mailcheck"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/rdap"
+	"github.com/mmornati/vigie/internal/whois"
 )
 
 // Route is one saved answer.
@@ -49,8 +50,11 @@ type Fixture struct {
 	// and fails it once it is right: the marker must then be removed.
 	KnownGap string `json:"known_gap,omitempty"`
 	// MX lists the domains that receive mail.
-	MX     []string         `json:"mx"`
-	Routes map[string]Route `json:"routes"`
+	MX []string `json:"mx"`
+	// Whois gives, by domain, the file holding the registry's WHOIS answer,
+	// for the TLDs that have no RDAP service.
+	Whois  map[string]string `json:"whois,omitempty"`
+	Routes map[string]Route  `json:"routes"`
 }
 
 // Load reads every fixture under root, sorted by name.
@@ -270,6 +274,21 @@ func Run(ctx context.Context, fixtures []Fixture, rc *rdap.Client, configure fun
 			Now:        func() time.Time { return f.Now },
 			Mail:       &mailcheck.Checker{DNS: mx},
 			History:    true,
+			Whois: func(_ context.Context, domain string) (rdap.Info, error) {
+				name, ok := f.Whois[domain]
+				if !ok {
+					return rdap.Info{}, whois.ErrNoServer
+				}
+				raw, err := os.ReadFile(filepath.Join(f.Dir, filepath.Base(name)))
+				if err != nil {
+					return rdap.Info{}, err
+				}
+				info, ok := whois.Parse(string(raw), f.Now)
+				if !ok {
+					return rdap.Info{}, whois.ErrNoDate
+				}
+				return info, nil
+			},
 		}
 		if configure != nil {
 			configure(c)

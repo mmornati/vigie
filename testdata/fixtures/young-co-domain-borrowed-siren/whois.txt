@@ -1,0 +1,9 @@
+Domain Name: bijoux-fixture.co
+Registry Domain ID: D0000000000FIXTURE-CO
+Registrar: Fixture Registrar, Inc.
+Updated Date: 2026-10-17T05:04:07.0Z
+Creation Date: 2026-10-12T05:04:07.0Z
+Registry Expiry Date: 2027-10-12T05:04:07.0Z
+Domain Status: clientTransferProhibited
+Registrant Organization: REDACTED
+Registrant Country: FR

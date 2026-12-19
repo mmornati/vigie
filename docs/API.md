@@ -33,6 +33,10 @@ Content-Type: application/json
   "score": 10,
   "coverage": 85,
   "reachable": true,
+  "links": [
+    {"kind": "reviews", "label": "Avis sur Trustpilot", "url": "https://fr.trustpilot.com/search?query=shop.example"},
+    {"kind": "reports", "label": "Signalements sur Signal-Arnaques", "url": "https://www.signal-arnaques.com/?q=shop.example"}
+  ],
   "cached": false,
   "checked_at": "2026-12-09T08:00:00Z",
   "signals": [
@@ -67,6 +71,14 @@ models are still working: check the same site again later to get their additions
 
 Limits: 30 checks per hour per token; 10 failed authentications per minute per client address, after which
 that address is refused for the rest of the minute; 4 analyses at a time; one analysis per site at a time.
+
+`links` lead to what other people say about the site, on fixed third-party services. The server does not
+read those pages and they play no part in the score: a client shows them for the person to open.
+
+When the site could not be read, `reachable` is `false` and the answer has `"unread"`, one of `refused` (the
+site does not serve automated readers or the server's address), `missing`, `server_error`, `timeout`,
+`no_connection` or `not_a_page`, and `"notice"`, the same reason as a sentence in the requested language.
+The sentence is also the third line of `text`.
 
 `cached` and `checked_at` say whether the answer came from the cache and when the site was read: a client
 can show the age of what it displays.

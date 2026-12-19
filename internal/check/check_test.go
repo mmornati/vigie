@@ -836,3 +836,67 @@ func TestArticleOfACounterfeitedBrandOnAnUnidentifiedShop(t *testing.T) {
 		t.Errorf("an identified seller: %+v %v", byID(honest)["S15"], err)
 	}
 }
+
+// A TLD without RDAP: the registration date comes from WHOIS, and a WHOIS
+// that fails leaves the age unknown instead of failing the check.
+func TestDomainAgeFromWhoisWhenTheRegistryHasNoRDAP(t *testing.T) {
+	web := &fakeWeb{routes: map[string]route{"https://bijoux-fixture.co/": {file: fx + "home.html", status: 200}}}
+	c := newChecker(t, web)
+	var asked []string
+	c.Whois = func(_ context.Context, domain string) (rdap.Info, error) {
+		asked = append(asked, domain)
+		return rdap.Info{Registered: time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC), Registrar: "Fixture Registrar"}, nil
+	}
+	rep, err := c.Check(context.Background(), "https://bijoux-fixture.co/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := byID(rep)["S1"]; s.State != signals.Hit || s.Code != "domain_age_lt_3m" {
+		t.Errorf("S1 = %+v, want a hit for a domain two months old", s)
+	}
+	if len(asked) != 1 || asked[0] != "bijoux-fixture.co" {
+		t.Errorf("WHOIS asked %v", asked)
+	}
+
+	c = newChecker(t, web)
+	c.Whois = func(context.Context, string) (rdap.Info, error) { return rdap.Info{}, errors.New("closed") }
+	if rep, err = c.Check(context.Background(), "https://bijoux-fixture.co/"); err != nil {
+		t.Fatal(err)
+	}
+	if s := byID(rep)["S1"]; s.State != signals.Unknown {
+		t.Errorf("S1 = %+v, want unknown when WHOIS fails", s)
+	}
+
+	// A registry with RDAP and a date is never asked twice.
+	c = newChecker(t, shellNL())
+	c.Whois = func(context.Context, string) (rdap.Info, error) {
+		t.Error("WHOIS asked although RDAP gave a date")
+		return rdap.Info{}, nil
+	}
+	if _, err = c.Check(context.Background(), "https://boutique-fixture.fr/"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWhyASiteCouldNotBeRead(t *testing.T) {
+	for status, want := range map[int]string{403: UnreadRefused, 429: UnreadRefused, 404: UnreadMissing, 503: UnreadServerError, 204: UnreadNotAPage} {
+		web := &fakeWeb{routes: map[string]route{"https://closed-fixture.com/": {status: status}}}
+		rep, err := newChecker(t, web).Check(context.Background(), "https://closed-fixture.com/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Reachable || rep.Unread != want {
+			t.Errorf("status %d: reachable=%v unread=%q, want %q", status, rep.Reachable, rep.Unread, want)
+		}
+	}
+	if got := unreadReason(nil, context.DeadlineExceeded); got != UnreadTimeout {
+		t.Errorf("deadline: %q", got)
+	}
+	if got := unreadReason(nil, errors.New("no such host")); got != UnreadNoConnection {
+		t.Errorf("failed connection: %q", got)
+	}
+	rep, err := newChecker(t, shellNL()).Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil || rep.Unread != "" {
+		t.Errorf("a site that was read: unread=%q err=%v", rep.Unread, err)
+	}
+}

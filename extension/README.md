@@ -15,6 +15,9 @@ One click on the toolbar button asks your Vigie server about the shop in the cur
 - The token is stored on this device (not synchronised) and is sent only to that server, over HTTPS, never
   across a redirect.
 - Everything displayed is written as plain text.
+- Under a result, two links open what other people say about the site (Trustpilot, Signal-Arnaques) in a new
+  tab. The extension does not read those pages; it only accepts links to these services.
+- When a site could not be read, the popup says why (refused, no answer, no connection).
 - The server keeps an answer for a day. The popup says when the site was read, and **Check again** asks for
   a new analysis when the answer came from that memory.
 

@@ -30,6 +30,21 @@ function render(report) {
   // Plain text only: textContent never interprets markup.
   $("summary").textContent = report.summary;
   $("summary").hidden = !report.summary;
+  // Why the site could not be read, in the server's own fixed words.
+  $("notice").textContent = report.notice;
+  $("notice").hidden = !report.notice;
+  // Review pages open in a new tab; lib.js kept known https hosts only.
+  const links = $("links");
+  links.replaceChildren(t(lang, "links"));
+  for (const l of report.links) {
+    const a = document.createElement("a");
+    a.href = l.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = l.label;
+    links.append(a);
+  }
+  links.hidden = report.links.length === 0;
   const by = (state) => report.signals.filter((s) => s.state === state);
   $("h-hit").textContent = t(lang, "findings");
   $("h-hit").hidden = !fill("hit", by("hit"));

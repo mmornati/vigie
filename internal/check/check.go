@@ -123,6 +123,9 @@ type Checker struct {
 	// NewSession starts a budgeted fetch session.
 	NewSession func(maxRequests int, maxBytes int64) Session
 	RDAP       *rdap.Client
+	// Whois reads the registration date of the domains whose registry has
+	// no RDAP service; nil leaves their age to the archives.
+	Whois func(ctx context.Context, domain string) (rdap.Info, error)
 	// Deadline bounds one whole analysis.
 	Deadline time.Duration
 	// Now is the clock; defaults to time.Now.
@@ -178,11 +181,14 @@ type Report struct {
 	Domain string `json:"domain"`
 	// Host is the analysed host without a leading "www.". Reports are cached
 	// per host: a subdomain never inherits its parent's result.
-	Host      string          `json:"host"`
-	Reachable bool            `json:"reachable"`
-	Platform  string          `json:"platform,omitempty"`
-	Verdict   scoring.Verdict `json:"verdict"`
-	Score     int             `json:"score"`
+	Host      string `json:"host"`
+	Reachable bool   `json:"reachable"`
+	// Unread says why the site could not be read, as one of the Unread*
+	// codes; "" when it was read. It never holds anything the site sent.
+	Unread   string          `json:"unread,omitempty"`
+	Platform string          `json:"platform,omitempty"`
+	Verdict  scoring.Verdict `json:"verdict"`
+	Score    int             `json:"score"`
 	// Coverage is the percentage of signal weight that could be evaluated.
 	Coverage  int              `json:"coverage"`
 	Signals   []signals.Result `json:"signals"`
@@ -200,6 +206,43 @@ type Report struct {
 	// Fingerprints are what could tie the shop to others. They are for the
 	// operator's `vigie fingerprint` only: never serialised, never cached.
 	Fingerprints networks.Fingerprints `json:"-"`
+}
+
+// Why a site could not be read.
+const (
+	// UnreadRefused: the site answered that it does not serve this client
+	// (401, 403, 429, 451), which is what a bot filter or a rate limit says.
+	UnreadRefused = "refused"
+	// UnreadMissing: the site answered that it has no such page (404, 410).
+	UnreadMissing = "missing"
+	// UnreadServerError: the site answered with an error of its own (5xx).
+	UnreadServerError = "server_error"
+	// UnreadTimeout: no answer in time.
+	UnreadTimeout = "timeout"
+	// UnreadNoConnection: no connection: unknown name, closed port, TLS.
+	UnreadNoConnection = "no_connection"
+	// UnreadNotAPage: an answer that is not a page that can be read.
+	UnreadNotAPage = "not_a_page"
+)
+
+// unreadReason classifies the failure to read the home page.
+func unreadReason(home *netguard.Response, err error) string {
+	var timeout interface{ Timeout() bool }
+	switch {
+	case err != nil && (errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout())):
+		return UnreadTimeout
+	case err != nil || home == nil:
+		return UnreadNoConnection
+	}
+	switch s := home.Status; {
+	case s == 401 || s == 403 || s == 429 || s == 451:
+		return UnreadRefused
+	case s == 404 || s == 410:
+		return UnreadMissing
+	case s >= 500:
+		return UnreadServerError
+	}
+	return UnreadNotAPage
 }
 
 // Outcomes of a model role for one check.
@@ -316,6 +359,19 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		if rerr == nil {
 			ev.RDAP = &info
 		}
+		// No RDAP service for this TLD, or an answer without a date: the
+		// registry's WHOIS service may still give one.
+		if c.Whois != nil && (ev.RDAP == nil || ev.RDAP.Registered.IsZero()) {
+			if w, werr := c.Whois(ctx, ev.Domain); werr == nil && !w.Registered.IsZero() {
+				if ev.RDAP == nil {
+					ev.RDAP = &rdap.Info{}
+				}
+				ev.RDAP.Registered = w.Registered
+				if ev.RDAP.Registrar == "" {
+					ev.RDAP.Registrar = w.Registrar
+				}
+			}
+		}
 		ev.History = c.history(ctx, ev.Domain, ev.RDAP, ev.Now)
 	}()
 	if herr == nil && home.Status == 200 {
@@ -349,6 +405,9 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 	wg.Wait()
 
 	rep := &Report{Domain: ev.Domain, Host: host, Reachable: ev.Snapshot != nil, CheckedAt: ev.Now}
+	if !rep.Reachable {
+		rep.Unread = unreadReason(home, herr)
+	}
 	var strong []string
 	if ev.Snapshot != nil {
 		rep.Platform = ev.Snapshot.Platform

@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,32 @@ type checkRequest struct {
 // maxProductField bounds each field of the product a client describes.
 const maxProductField = 300
 
+// linkView is a page about the site on a fixed third-party service. The
+// address is built from the analysed domain alone.
+type linkView struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+// reviewLinks returns where to read what customers say about domain.
+func reviewLinks(domain, lang string) []linkView {
+	if domain == "" {
+		return nil
+	}
+	q := url.QueryEscape(domain)
+	if lang == "fr" {
+		return []linkView{
+			{Kind: "reviews", Label: "Avis sur Trustpilot", URL: "https://fr.trustpilot.com/search?query=" + q},
+			{Kind: "reports", Label: "Signalements sur Signal-Arnaques", URL: "https://www.signal-arnaques.com/?q=" + q},
+		}
+	}
+	return []linkView{
+		{Kind: "reviews", Label: "Reviews on Trustpilot", URL: "https://www.trustpilot.com/search?query=" + q},
+		{Kind: "reports", Label: "Reports on Signal-Arnaques (in French)", URL: "https://www.signal-arnaques.com/?q=" + q},
+	}
+}
+
 type signalView struct {
 	ID      string         `json:"id"`
 	State   string         `json:"state"`
@@ -107,15 +134,22 @@ type signalView struct {
 }
 
 type checkResponse struct {
-	Domain       string       `json:"domain"`
-	Verdict      string       `json:"verdict"`
-	VerdictLabel string       `json:"verdict_label"`
-	Score        int          `json:"score"`
-	Coverage     int          `json:"coverage"`
-	Reachable    bool         `json:"reachable"`
-	Cached       bool         `json:"cached"`
-	CheckedAt    time.Time    `json:"checked_at"`
-	Signals      []signalView `json:"signals"`
+	Domain       string `json:"domain"`
+	Verdict      string `json:"verdict"`
+	VerdictLabel string `json:"verdict_label"`
+	Score        int    `json:"score"`
+	Coverage     int    `json:"coverage"`
+	Reachable    bool   `json:"reachable"`
+	// Unread and Notice say why the site could not be read: a code and a
+	// sentence in the requested language. Absent when it was read.
+	Unread string `json:"unread,omitempty"`
+	Notice string `json:"notice,omitempty"`
+	// Links lead to what other people say about the site. Vigie does not
+	// read those pages: the person opens them.
+	Links     []linkView   `json:"links,omitempty"`
+	Cached    bool         `json:"cached"`
+	CheckedAt time.Time    `json:"checked_at"`
+	Signals   []signalView `json:"signals"`
 	// Model says what the optional model layer did; absent when it is off.
 	Model *check.ModelInfo `json:"model,omitempty"`
 	// Summary is a short notice in the requested language, when a model
@@ -135,6 +169,9 @@ func plainText(out checkResponse, lang string) string {
 		checked = "des vérifications ont pu être faites"
 	}
 	fmt.Fprintf(&b, "%s — %s\nScore %d/100 · %d %% %s", out.VerdictLabel, out.Domain, out.Score, out.Coverage, checked)
+	if out.Notice != "" {
+		b.WriteString("\n" + out.Notice)
+	}
 	for _, s := range out.Signals {
 		if s.State == "hit" {
 			b.WriteString("\n• " + s.Message)
@@ -252,6 +289,9 @@ func (a *api) count(ctx context.Context, now time.Time, rep *check.Report) {
 	_ = a.Counter.Count(ctx, day, "verdict."+string(rep.Verdict))
 	if rep.Cached {
 		_ = a.Counter.Count(ctx, day, "cached")
+	} else if rep.Unread != "" {
+		// Why sites could not be read, without naming them.
+		_ = a.Counter.Count(ctx, day, "unread."+rep.Unread)
 	}
 }
 
@@ -260,6 +300,10 @@ func view(rep *check.Report, lang string) checkResponse {
 		Domain: rep.Domain, Verdict: string(rep.Verdict), VerdictLabel: i18n.Verdict(lang, string(rep.Verdict)),
 		Score: rep.Score, Coverage: rep.Coverage, Reachable: rep.Reachable, Cached: rep.Cached, CheckedAt: rep.CheckedAt, Model: rep.Model,
 		Signals: make([]signalView, 0, len(rep.Signals)),
+		Links:   reviewLinks(rep.Domain, lang),
+	}
+	if rep.Unread != "" {
+		out.Unread, out.Notice = rep.Unread, i18n.Message(lang, "unread_"+rep.Unread, nil)
 	}
 	if rep.Summary != nil {
 		out.Summary = rep.Summary.EN

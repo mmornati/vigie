@@ -47,6 +47,15 @@ Deploy the repository as a *Docker Compose* application. Set the variables above
 environment, assign the domain to the `vigie` service on port 8080, and remove the `ports:` mapping (Traefik
 reaches the container over its own network; set `VIGIE_TRUSTED_PROXIES` to that network's subnet).
 
+## Outbound connections
+
+Besides HTTPS (port 443) to the shops, the registries and the public registers, the server opens **TCP port
+43** (WHOIS) to the registries listed in `data/whois.txt`, to read the age of domains such as `.co` or `.io`.
+If the port is closed, those domains keep an unknown age and nothing else changes.
+
+A shop may refuse the address of a hosting provider: the result then says "the site refused to answer Vigie".
+`vigie stats` counts those refusals; many of them mean the server would read more from another network.
+
 ## Optional: SMTP probe
 
 `VIGIE_SMTP_PROBE=on` lets Vigie ask a shop's mail server whether the contact mailbox exists. It needs:

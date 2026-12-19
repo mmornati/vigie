@@ -139,7 +139,7 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 
 | # | Signal | Source | Penalty | Notes |
 |---|---|---|---|---|
-| S1 | Domain registered < 3 / < 6 / < 12 months ago | RDAP `registration` event, else the public archives | 30 / 20 / 10 | Verified on `rdap.nic.fr`. Some registries publish no date (`.de`, `.it`, `.es`, `.be`, `.eu`, `.ch`): see 3.2.1. |
+| S1 | Domain registered < 3 / < 6 / < 12 months ago | RDAP `registration` event, else the registry's WHOIS answer, else the public archives | 30 / 20 / 10 | Verified on `rdap.nic.fr`. TLDs without RDAP whose registry gives the date by WHOIS (`.co`, `.io`, `.me`, `.us`, `.it`, `.be`, `.ru`, `.cn`, `.ws`, `.gg`) are read there: `data/whois.txt` names their servers, and only the creation date and the registrar are kept. Some registries publish no date at all (`.de`, `.es`, `.eu`, `.ch`): see 3.2.1. |
 | S2 | Shop presents as French (`.fr`, `lang=fr`, EUR, "marque française") but the legal entity or registrant is abroad | legal notice + RDAP | 15, +5 with explicit French-origin claims | A foreign EU seller is legal. The signal is the **mismatch between presentation and reality**, not the absence of a SIRET. Writing in French is not a claim to be in France: off a `.fr`, a company in Belgium, Switzerland, Luxembourg, Canada or Monaco that claims no French origin is `clear`. |
 | S3 | Company identifier does not check out | registry APIs | see 3.3 | |
 | S4 | Registrant country or organisation ≠ legal-notice entity | RDAP + legal notice | 10 | Registrant is published for legal persons on `.fr`; redacted on most gTLDs → `unknown` there. |
@@ -652,6 +652,9 @@ made (DNS rebinding). Requirements:
   `text/plain`. Anything else is dropped unread.
 - At most 4 concurrent connections per target, and the per-check budgets of 2.2.
 - The same validation covers MX hosts (3.5) and registrar RDAP links found in registry answers.
+- WHOIS (TCP port 43) is spoken only to the registry servers listed in `data/whois.txt`, through
+  the same address policy. The query is the domain name alone, checked against a strict pattern
+  so that it is always one line; the answer is capped at 64 KB and 6 seconds.
 - Honest User-Agent: `Vigie/<version> (+<repo URL>)`. On-demand checks of a few public pages,
   no crawling; `429` and `Retry-After` are respected.
 
@@ -708,6 +711,13 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
   Traefik access logs see only `POST /v1/check`.
 - RDAP personal data (registrant name, e-mail, phone) is used in memory for S4/S11 and reduced
   to country, organisation and salted hashes before storage. It is never returned to clients.
+  A WHOIS answer is read for its creation date and registrar only; the rest is dropped on parsing.
+- An answer carries links to review services (Trustpilot, Signal-Arnaques) for the analysed
+  domain. Vigie never fetches them: reviews can be bought, are often filed under another
+  domain, and those services refuse automated readers. The person opens them and judges.
+- When a site could not be read, the report says why with a fixed code (`refused`, `missing`,
+  `server_error`, `timeout`, `no_connection`, `not_a_page`). The reasons are counted per day
+  (`vigie stats`), without the site.
 
 ### 5.7 Supply chain and CI
 
@@ -779,7 +789,7 @@ at all.
 | M3 | Tokens + CLI, rate limits, per-target throttle, deploy on Coolify, port 25 / PTR check | a family token works from outside; an unauthenticated or revoked token gets 401; the API cannot reach other Coolify services (tested from inside the container) |
 | M4 | Extension (Chrome, Firefox), iOS Shortcut, Android share | one-tap check on every family device |
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
-| M6 | Measured calibration on 36 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
+| M6 | Measured calibration on 37 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
 
 ## 8. Repo layout (target)
 

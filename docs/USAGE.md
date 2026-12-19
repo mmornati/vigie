@@ -25,7 +25,8 @@ found, what could not be checked, and what looks fine.
 The server keeps an answer for a day. Under the lists, the popup says when the site was read ("Checked 5 h
 ago"); when the answer came from that memory, **Check again** asks the server to read the site anew.
 
-The extension acts only when you click. It sends the site's address, never the page, and it can contact one
+The extension acts only when you click. It sends the site's address and, on a product page, the
+article's title and brand; never the rest of the page. It can contact one
 server only: yours. For Safari on a Mac, a locally signed build is attached to
 [release v0.1.0](https://github.com/mmornati/vigie/releases/tag/v0.1.0); on an iPhone use the Shortcut below.
 

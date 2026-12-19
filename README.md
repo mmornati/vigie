@@ -72,7 +72,7 @@ Plain code turns the signals into a score out of 100 and a verdict: **High risk*
 it lowers the coverage, and a shop Vigie could not check enough is never shown green.
 
 <p align="center">
-  <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in five steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, thirteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
+  <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in five steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, fourteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
 </p>
 
 ## How it is built
@@ -93,8 +93,8 @@ remains your responsibility.
 - **Explainable.** Every verdict comes with its reasons, written by the server from fixed sentences.
 - **Deterministic.** The verdict is computed by code. The optional model layer may add a reason for
   suspicion; it can never remove one.
-- **Private.** Only the site's address is sent, never the page you are on; the extension may add the
-  brand, name and price of the product on screen. The server passes on nothing
+- **Private.** Only the site's address is sent, never the page you are on; the extension adds
+  the title and brand of the product on screen. The server passes on nothing
   but the shop's domain name and company number, to the registries and public archives it asks. It
   stores token hashes, a result cache and digests of what identifies the shops found at high risk:
   nothing about who asked.

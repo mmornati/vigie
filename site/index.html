@@ -44,7 +44,7 @@
         <a class="btn ghost" href="#video">Watch the 70-second video</a>
       </div>
       <ul class="facts">
-        <li>13 signals</li><li>one Go binary</li><li>one token per person</li><li>French and English</li>
+        <li>14 signals</li><li>one Go binary</li><li>one token per person</li><li>French and English</li>
       </ul>
     </div>
     <figure class="shots" style="margin:0">
@@ -80,7 +80,7 @@
       <div class="way"><span class="tag">Android</span><h3>Share to Vigie</h3><p>The same gesture with the free HTTP Shortcuts app: share the page, read the answer.</p><a href="docs/MOBILE/">Android recipe</a></div>
       <div class="way"><span class="tag">Terminal, scripts</span><h3>CLI and API</h3><p><code>vigie check</code> on the command line, or one authenticated <code>POST /v1/check</code>.</p><a href="docs/API/">API reference</a></div>
     </div>
-    <p class="note">Only the address of the site is sent, never the page you were reading, and only when you ask. The extension has no access to your browsing: it reads the current tab's address at the moment you click.</p>
+    <p class="note">Only the address of the site is sent, never the page you were reading, and only when you ask. The extension has no access to your browsing: it reads the current tab at the moment you click, and adds the title and brand of the product on it.</p>
   </div>
 </section>
 
@@ -88,9 +88,9 @@
   <div class="wrap">
     <p class="eyebrow">How it works</p>
     <h2>One check, from the click to the verdict.</h2>
-    <p class="lead">Vigie fetches the shop's public pages through a guarded fetcher, asks the domain registry and the company registers, then scores thirteen signals with plain code.</p>
+    <p class="lead">Vigie fetches the shop's public pages through a guarded fetcher, asks the domain registry and the company registers, then scores fourteen signals with plain code.</p>
     <div class="frame">
-      <img src="flow/check.svg" width="960" height="737" loading="lazy" alt="Animated diagram in five steps. One: the extension or the phone sends the site address and a personal token to the Vigie API. Two: a guarded fetcher reads the shop's pages, the domain registry, the company registers and the shop's mail server. Three: thirteen signals produce a score and a verdict. Four: optional models may add a reason but never remove one. Five: the verdict and its reasons come back and are cached for a day.">
+      <img src="flow/check.svg" width="960" height="737" loading="lazy" alt="Animated diagram in five steps. One: the extension or the phone sends the site address and a personal token to the Vigie API. Two: a guarded fetcher reads the shop's pages, the domain registry, the company registers and the shop's mail server. Three: fourteen signals produce a score and a verdict. Four: optional models may add a reason but never remove one. Five: the verdict and its reasons come back and are cached for a day.">
       <div class="frame-foot"><span>Plays on its own, five steps.</span><a href="flow/">Open the interactive version, step by step</a></div>
     </div>
     <p class="caption" style="color:var(--soft)">Drawn with <a href="https://github.com/Osg-Junue/DynamicArchitectViewer">DynamicArchitectViewer</a> from <a href="https://github.com/mmornati/vigie/blob/main/site/flow/check.dav"><code>check.dav</code></a>.</p>
@@ -108,7 +108,7 @@
 
 <section id="signals">
   <div class="wrap">
-    <p class="eyebrow">Thirteen signals</p>
+    <p class="eyebrow">Fourteen signals</p>
     <h2>Every verdict shows its reasons.</h2>
     <p class="lead">Each signal ends as a hit, a clear or an unknown. Unknown is never a silent pass: it lowers coverage, and a shop Vigie could not check enough is never shown green.</p>
     <ul class="signals">
@@ -173,7 +173,7 @@
 <pre>git clone https://github.com/mmornati/vigie &amp;&amp; cd vigie
 go build -o vigie ./cmd/vigie
 ./vigie check -lang en https://shop.example/</pre></div>
-      <div class="step"><h3>Run the server</h3><p>Behind a reverse proxy with TLS. The <a href="docs/DEPLOY/">deployment checklist</a> lists the two variables to set.</p>
+      <div class="step"><h3>Run the server</h3><p>Behind a reverse proxy with TLS. The <a href="docs/DEPLOY/">deployment checklist</a> lists the variables to set.</p>
 <pre>docker compose up -d --build</pre></div>
       <div class="step"><h3>Give each person a token</h3><p>Shown once. Paste it in the web page, the extension's options or the phone shortcut.</p>
 <pre>docker exec vigie /vigie token add "Mum"</pre></div>

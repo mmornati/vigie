@@ -21,7 +21,8 @@ server's own page or reaches it from where they already are.
 
 ## How a check works
 
-1. You send the **address of the site** and your token. Never the page content.
+1. You send the **address of the site** and your token. Never the page content; the extension adds
+   only the title and brand of the product on screen.
 2. Vigie reads the shop's public pages through a guarded fetcher, and asks the domain registry and the
    company registers. If the shop refuses the server, a [remote executor](ARCHITECTURE.md) on another
    network can read it instead.

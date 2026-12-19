@@ -29,6 +29,19 @@ The extension acts only when you click. It sends the site's address, never the p
 server only: yours. For Safari on a Mac, a locally signed build is attached to
 [release v0.1.0](https://github.com/mmornati/vigie/releases/tag/v0.1.0); on an iPhone use the Shortcut below.
 
+## Web page
+
+The server has a page of its own, at its address (`https://vigie.example/`). Paste the address of a shop, or
+a whole message that contains one, and press **Check**. Nothing to install; on a phone, "Add to Home Screen"
+gives it an icon.
+
+The first time, the page needs your token. The person who runs the server sends you a **personal link**: open
+it once on each device and it is done. The link is as secret as the token: do not forward it. "Remove the
+token from this device" at the bottom of the page forgets it.
+
+The page sends the site's address only. It cannot see the product you were looking at: for that, use the
+browser extension.
+
 ## Phone
 
 On iOS, a Shortcut in the share sheet; on Android, the free HTTP Shortcuts app. Both send the address of the
@@ -87,5 +100,9 @@ docker exec vigie /vigie token add "Mum"
 ```bash
 docker exec vigie /vigie token revoke 0a1b2c3d
 ```
+
+When `VIGIE_PUBLIC_URL` is set on the server, `token add` also prints a personal link
+(`https://vigie.example/#token=…`). Send it to that person and nobody else: opening it sets their device up
+for the [web page](#web-page).
 
 A token is displayed once. See [Deployment](DEPLOY.md) before exposing the server.

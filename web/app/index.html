@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1c1f23">
+<title>Vigie</title>
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-192.png">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<main id="app">
+  <h1><img src="/app/icon.svg" alt="" width="28" height="28"> Vigie</h1>
+
+  <form id="setup" hidden autocomplete="off">
+    <p id="setup-text"></p>
+    <label for="token" id="token-label"></label>
+    <input id="token" type="password" spellcheck="false" autocapitalize="off" autocorrect="off" required>
+    <button type="submit" id="token-save" class="primary"></button>
+    <p id="setup-error" class="status" role="alert"></p>
+  </form>
+
+  <form id="ask" hidden autocomplete="off">
+    <label for="url" id="url-label"></label>
+    <textarea id="url" rows="2" inputmode="url" spellcheck="false" autocapitalize="off" autocorrect="off" required></textarea>
+    <div class="row">
+      <button type="button" id="paste" hidden></button>
+      <button type="submit" id="go" class="primary"></button>
+    </div>
+  </form>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="result" hidden aria-live="polite">
+    <header id="verdict" class="verdict">
+      <strong id="label"></strong>
+      <span id="domain"></span>
+    </header>
+    <p id="figures" class="figures"></p>
+    <p id="notice" class="summary notice" hidden></p>
+    <p id="summary" class="summary" hidden></p>
+    <h2 id="h-hit" hidden></h2>
+    <ul id="l-hit"></ul>
+    <h2 id="h-unknown" hidden></h2>
+    <ul id="l-unknown"></ul>
+    <details id="d-clear" hidden>
+      <summary id="h-clear"></summary>
+      <ul id="l-clear"></ul>
+    </details>
+    <p id="links" class="links" hidden></p>
+    <p class="age"><span id="age"></span> <button id="recheck" type="button" hidden></button></p>
+    <p id="disclaimer" class="disclaimer"></p>
+  </section>
+
+  <p class="foot"><button type="button" id="forget" class="link" hidden></button></p>
+</main>
+<script type="module" src="/app/app.js"></script>
+</body>
+</html>

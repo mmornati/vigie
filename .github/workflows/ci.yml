@@ -37,7 +37,7 @@ jobs:
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Extension tests
-        run: node --version && node --test extension/tests/lib.test.mjs
+        run: node --version && node --test extension/tests/lib.test.mjs web/tests/page.test.mjs
 
   secrets:
     name: Secret scan

@@ -741,7 +741,8 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
   risk (3.6), under a digest of their host; a count of answers per day and verdict. Not stored:
   client IP, original URL, which token asked about which domain.
 - Application logs: timestamp, token label, outcome, duration. No domain at INFO level.
-  Traefik access logs see only `POST /v1/check`.
+  Traefik access logs see only `POST /v1/check`, and `GET /` with the files of the web page; a
+  personal link's token is in the fragment and reaches no log.
 - RDAP personal data (registrant name, e-mail, phone) is used in memory for S4/S11 and reduced
   to country, organisation and salted hashes before storage. It is never returned to clients.
   A WHOIS answer is read for its creation date and registrar only; the rest is dropped on parsing.
@@ -806,6 +807,20 @@ at all.
   - Chrome/Edge: "Load unpacked". Firefox: signed through AMO as "unlisted" (free), also works
     on Firefox for Android. Safari: `xcrun safari-web-extension-converter`, later (a free
     Apple ID means a 7-day expiry on iPhone).
+- **Web page**: the server serves one page at `/` (`VIGIE_WEB=off` removes it). A person
+  pastes a shop's address, or a message that contains one, and reads the result. It can be
+  added to a phone's home screen.
+  - The page is public and does nothing alone: every check goes through `POST /v1/check`
+    with a personal token, kept in the browser's `localStorage` on that device.
+  - A device is set up by a **personal link**, `https://<server>/#token=vg_…`, printed by
+    `vigie token add` when `VIGIE_PUBLIC_URL` is set. The token sits in the fragment, which
+    browsers never send to a server; the page stores it and removes it from the address bar.
+  - Same origin as the API, so no CORS header is needed and none is set. Content security
+    policy: own scripts, styles and images only, no inline code, no other origin, no framing.
+    The page shares the extension's `lib.js` (a test keeps the two copies identical) and
+    renders with `textContent` only.
+  - Like the extension, it sends the site's origin, never the path or the pasted text.
+  - It cannot see the product page: only the extension sends the article (S15).
 - **iOS Shortcut**: Share sheet → "Vigie" → `POST` with JSON body and `Authorization` header →
   verdict shown. The token is asked through an **import question**, so the shared shortcut
   file never contains a token.
@@ -841,6 +856,7 @@ vigie/
 │   └── eval/                # fixture runner and recorder behind `vigie eval` and `vigie record`
 ├── data/                    # networks.yml, IANA RDAP bootstrap, Tranco snapshot (embedded with go:embed)
 ├── extension/               # manifest.json, popup, options, background
+├── web/                     # the page the server serves at "/" (embedded with go:embed)
 ├── shortcuts/               # iOS shortcut export + Android setup guide
 ├── testdata/fixtures/       # invented shops (HTML/JSON) with the result each must get
 ├── docs/                    # PLAN.md, SIGNALS.md, SECURITY.md

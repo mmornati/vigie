@@ -35,6 +35,9 @@ func New(cfg config.Config, log *slog.Logger, a *API) *Server {
 	if a != nil && a.Checker != nil && a.Verifier != nil {
 		api := newAPI(*a)
 		s.mux.HandleFunc("POST /v1/check", api.handleCheck)
+		if cfg.Web {
+			s.registerWeb()
+		}
 		if a.Executors != nil && a.ExecutorVerifier != nil {
 			s.mux.HandleFunc("POST "+executor.PollPath, api.handleExecutorPoll)
 			s.mux.HandleFunc("POST "+executor.ResultPath, api.handleExecutorResult)

@@ -4,8 +4,12 @@ One click on the toolbar button asks your Vigie server about the shop in the cur
 
 ## What it does and does not do
 
-- It acts **only when you click** the button. It never runs inside pages and has no access to their content.
-- It sends your server **the site's address only** (`https://shop.example/`), never the page you are on.
+- It acts **only when you click** the button. At that moment it reads, in the page you have open, what the
+  page declares about the product it shows; it runs in no other page and at no other time.
+- It sends your server **the site's address** (`https://shop.example/`), never the address of the page you
+  are on. On a product page it adds **the article's title and declared brand**, so that the server can say
+  whether it is a widely counterfeited brand sold by a shop nobody can identify. Nothing else of the page
+  is sent, and the server does not keep it.
 - It can contact **one server**: the one you enter in the settings. Permission is requested for that address
   alone; the extension has no general access to websites.
 - The token is stored on this device (not synchronised) and is sent only to that server, over HTTPS, never

@@ -10,7 +10,7 @@
     "default_icon": { "16": "icons/icon-16.png", "48": "icons/icon-48.png" }
   },
   "options_ui": { "page": "options.html", "open_in_tab": true },
-  "permissions": ["activeTab", "storage"],
+  "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "browser_specific_settings": {
     "gecko": { "id": "vigie@mmornati.vigie", "strict_min_version": "128.0" }

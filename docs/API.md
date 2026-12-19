@@ -19,6 +19,11 @@ Content-Type: application/json
 - `refresh` — `true` reads the site again instead of answering from the cache, and replaces the cached
   result. Optional. An answer is cached for a day (an hour when the site could not be analysed), so a client
   should send it only when a person asks for a new analysis. It counts in the hourly limit like any check.
+- `product` — `{"name": "…", "brand": "…"}`, what the page the person has open says about the article it
+  shows: its title and the brand it declares. Optional, both fields optional, 300 bytes each at most (a
+  longer one is ignored). It can add one finding (S15, `brand_article_unverified_seller`) to this answer.
+  The server keeps the names of brands of its own list only, for the time of the request: nothing of it is
+  stored, cached or logged. Servers before 0.3 answer `400` to a request that carries it.
 
 ```json
 {

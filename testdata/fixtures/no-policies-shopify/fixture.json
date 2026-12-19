@@ -5,7 +5,8 @@
   "signals": {
     "S1": "hit",
     "S8": "hit/returns_policy_absent",
-    "S13": "hit/no_legal_notice"
+    "S13": "hit/no_legal_notice",
+    "S15": "hit/brand_goods_unverified_seller"
   },
   "mx": [
     "maison-lumiere-fixture.com"
@@ -22,6 +23,9 @@
     },
     "https://rdap.verisign.com/com/v1/domain/maison-lumiere-fixture.com": {
       "file": "rdap.json"
+    },
+    "https://maison-lumiere-fixture.com/products.json?limit=100": {
+      "file": "products.json"
     }
   }
 }

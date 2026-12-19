@@ -25,6 +25,66 @@ export function originOf(tabUrl) {
   return u.protocol + "//" + u.hostname + "/";
 }
 
+const MAX_PRODUCT_FIELD = 200;
+
+function shortText(v) {
+  if (typeof v !== "string") return "";
+  return v.replace(/\s+/g, " ").trim().slice(0, MAX_PRODUCT_FIELD);
+}
+
+function findProduct(node, depth) {
+  if (!node || typeof node !== "object" || depth > 4) return null;
+  if (Array.isArray(node)) {
+    for (const item of node.slice(0, 50)) {
+      const found = findProduct(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  const type = node["@type"];
+  if (type === "Product" || (Array.isArray(type) && type.includes("Product"))) return node;
+  return findProduct(node["@graph"], depth + 1);
+}
+
+/**
+ * What is sent about the product page the person has open: the article's
+ * title and the brand the page declares, and nothing else. `raw` is what
+ * the page gave: its schema.org blocks (JSON text) and two Open Graph
+ * values. Returns null when the page does not describe a product.
+ */
+export function productOf(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  for (const block of Array.isArray(raw.ld) ? raw.ld.slice(0, 20) : []) {
+    let doc;
+    try {
+      doc = JSON.parse(block);
+    } catch {
+      continue;
+    }
+    const p = findProduct(doc, 0);
+    if (!p) continue;
+    const name = shortText(p.name);
+    const brand = shortText(typeof p.brand === "string" ? p.brand : p.brand && p.brand.name);
+    if (name || brand) return { name, brand };
+  }
+  if (raw.ogType === "product" || raw.ogType === "og:product") {
+    const name = shortText(raw.ogTitle);
+    if (name) return { name, brand: "" };
+  }
+  return null;
+}
+
+/**
+ * The body of a check request. The product is added only when the page
+ * describes one.
+ */
+export function checkBody(origin, lang, refresh, product) {
+  const body = { url: origin, lang };
+  if (refresh) body.refresh = true;
+  if (product) body.product = product;
+  return body;
+}
+
 /**
  * Validates the server address typed in the options. HTTPS is required,
  * except for a server on this machine. Returns {origin, pattern} or {error}.

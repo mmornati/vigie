@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/mmornati/vigie/internal/brands"
 )
 
 // Lang normalises a language tag to "fr" or "en" (the default).
@@ -110,6 +112,13 @@ var messages = map[string]pair{
 	"catalogue_age_ok":             {"L'ancienneté du catalogue est cohérente.", "The catalogue's age is consistent."},
 	"no_product_dates":             {"L'ancienneté du catalogue n'a pas pu être vérifiée.", "The catalogue's age could not be checked."},
 	"catalogue_larger_than_sample": {"Catalogue trop grand pour en vérifier l'ancienneté.", "Catalogue too large to check its age."},
+	// S15
+	"brand_goods_unverified_seller":   {"La boutique vend des articles de marques très contrefaites ({brands}) sans vendeur identifié ou sur un nom de domaine récent.", "The shop sells goods of widely counterfeited brands ({brands}) with no identified seller or on a recent domain."},
+	"brand_article_unverified_seller": {"Cet article porte une marque très contrefaite ({brands}), vendu par une boutique sans vendeur identifié ou sur un nom de domaine récent.", "This article carries a widely counterfeited brand ({brands}), sold by a shop with no identified seller or on a recent domain."},
+	"brand_goods_identified_seller":   {"Des articles de grandes marques sont vendus par un vendeur identifié.", "Goods of well-known brands are sold by an identified seller."},
+	"no_counterfeited_brand":          {"Le catalogue ne repose pas sur des marques très contrefaites.", "The catalogue is not built on widely counterfeited brands."},
+	"no_product_titles":               {"Les articles vendus n'ont pas pu être lus.", "The articles on sale could not be read."},
+	"no_article_list":                 {"Cette boutique ne publie pas de liste d'articles que Vigie sache lire.", "This shop publishes no list of articles that Vigie can read."},
 }
 
 // keywords translates the enumerated values that can appear in parameters.
@@ -176,7 +185,7 @@ func render(v any, lang string) string {
 		if kw, ok := keywords[x]; ok {
 			return pick(kw, lang)
 		}
-		if reSafeToken.MatchString(x) {
+		if reSafeToken.MatchString(x) || brands.Listed(x) {
 			return x
 		}
 	case []string:

@@ -2,7 +2,9 @@ package signals
 
 import (
 	"regexp"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mmornati/vigie/internal/legal"
 	"github.com/mmornati/vigie/internal/mailcheck"
@@ -198,7 +200,7 @@ func TestAllReturnsEverySignalOnce(t *testing.T) {
 			t.Errorf("%s: with no evidence every signal must be unknown, got %s", r.ID, r.State)
 		}
 	}
-	if len(seen) != 13 || total != 245 {
+	if len(seen) != 14 || total != 265 {
 		t.Errorf("%d signals, total weight %d", len(seen), total)
 	}
 }
@@ -354,5 +356,76 @@ func TestMandatoryMentionsOnAFrenchShop(t *testing.T) {
 	r = NoLegalEntity(Evidence{Domain: "outlet.example.fr", Snapshot: pages(thin), Legal: withNumber})
 	if got, _ := r.Params["missing"].([]string); len(got) != 3 || got[0] != "host" {
 		t.Errorf("missing = %v", r.Params["missing"])
+	}
+}
+
+func TestBrandGoods(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	young := &rdap.Info{Registered: now.AddDate(0, -1, 0)}
+	old := &rdap.Info{Registered: now.AddDate(-8, 0, 0)}
+	named := legal.Facts{CompanyName: "Exemple SARL", SIREN: []string{"900000017"}}
+	notice := map[site.Kind]string{site.Home: "Accueil", site.Legal: "Mentions légales. Exemple SARL, SIREN 900 000 017, 1 rue de l'Exemple, 75001 Paris."}
+	shop := func(platform string, info *rdap.Info, facts legal.Facts, texts map[site.Kind]string, st *products.Stats) Evidence {
+		snap := pages(texts)
+		snap.Platform = platform
+		return Evidence{Now: now, Domain: "boutique-fixture.com", Snapshot: snap, RDAP: info, Legal: facts, Products: st}
+	}
+	many := &products.Stats{Sampled: 40, Named: 40, Brands: map[string]int{"Golden Goose": 9, "Isabel Marant": 12, "Moncler": 2, "Zadig & Voltaire": 5}}
+	one := &products.Stats{Sampled: 40, Named: 40, Brands: map[string]int{"Nike": 1}}
+	single := &products.Stats{Sampled: 12, Named: 12, Brands: map[string]int{"Moncler": 10}}
+	none := &products.Stats{Sampled: 40, Named: 40}
+
+	r := BrandGoods(shop("shopify", young, named, notice, many))
+	expect(t, "several brands, young domain", r, Hit, "brand_goods_unverified_seller", 20)
+	if got, _ := r.Params["brands"].([]string); len(got) != 3 || got[0] != "Isabel Marant" || got[1] != "Golden Goose" {
+		t.Errorf("brands shown = %v", r.Params["brands"])
+	}
+	expect(t, "several brands, nobody named", BrandGoods(shop("shopify", old, legal.Facts{}, map[site.Kind]string{site.Home: "Accueil", site.Contact: strings.Repeat("Contactez-nous par le formulaire. ", 5)}, many)), Hit, "brand_goods_unverified_seller", 20)
+	expect(t, "one brand outlet", BrandGoods(shop("shopify", young, named, notice, single)), Hit, "brand_goods_unverified_seller", 20)
+	expect(t, "identified seller on an old domain", BrandGoods(shop("shopify", old, named, notice, many)), Clear, "brand_goods_identified_seller", 0)
+	expect(t, "one article of a brand", BrandGoods(shop("shopify", young, named, notice, one)), Clear, "no_counterfeited_brand", 0)
+	expect(t, "no brand", BrandGoods(shop("shopify", young, named, notice, none)), Clear, "no_counterfeited_brand", 0)
+	expect(t, "feed did not answer", BrandGoods(shop("shopify", young, named, notice, nil)), Unknown, "no_product_titles", 0)
+	if r := BrandGoods(shop("", young, named, notice, &products.Stats{Sampled: 9})); r.State != Clear || r.Weight != 0 || r.Code != "no_article_list" {
+		t.Errorf("a shop with no list of articles: %+v", r)
+	}
+	expect(t, "unreachable", BrandGoods(Evidence{Now: now}), Unknown, "site_unreachable", 0)
+}
+
+func TestWithArticle(t *testing.T) {
+	base := func(s1, s13 Result, s15 Result) []Result {
+		return []Result{s1, clear("S5", 20, "discounts_ok"), s13, s15}
+	}
+	youngS1 := hit("S1", 30, 30, "domain_age_lt_6m", nil)
+	oldS1 := clear("S1", 30, "domain_age_ok")
+	namedS13 := clear("S13", 25, "legal_entity_named")
+	nobodyS13 := hit("S13", 25, 25, "no_legal_notice", nil)
+	weakS13 := hit("S13", 25, 10, "legal_mentions_missing", nil)
+	na := notApplicable("S15", "no_article_list")
+
+	in := base(youngS1, namedS13, na)
+	out, changed := WithArticle(in, []string{"Zadig & Voltaire"})
+	if !changed || out[3].State != Hit || out[3].Code != "brand_article_unverified_seller" || out[3].Weight != 20 || out[3].Penalty != 20 {
+		t.Errorf("young domain: %+v", out[3])
+	}
+	if in[3].State != Clear {
+		t.Error("the input was modified")
+	}
+	if out, changed := WithArticle(base(oldS1, nobodyS13, unknown("S15", 20, "no_product_titles")), []string{"Nike"}); !changed || out[3].State != Hit {
+		t.Errorf("nobody named: %+v", out[3])
+	}
+	for name, results := range map[string][]Result{
+		"identified seller":       base(oldS1, namedS13, na),
+		"mentions missing only":   base(oldS1, weakS13, na),
+		"already found":           base(youngS1, namedS13, hit("S15", 20, 20, "brand_goods_unverified_seller", nil)),
+		"site not read":           base(youngS1, namedS13, unknown("S15", 20, "site_unreachable")),
+		"no S15 in an old report": {youngS1, namedS13},
+	} {
+		if _, changed := WithArticle(results, []string{"Nike"}); changed {
+			t.Errorf("%s: the article should add nothing", name)
+		}
+	}
+	if _, changed := WithArticle(in, nil); changed {
+		t.Error("no brand named should add nothing")
 	}
 }

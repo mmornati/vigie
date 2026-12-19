@@ -9,8 +9,10 @@ import (
 	"errors"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/mmornati/vigie/internal/brands"
 	"github.com/mmornati/vigie/internal/netguard"
 )
 
@@ -28,6 +30,12 @@ type Stats struct {
 	// Oldest and Newest are product creation dates; zero when unknown.
 	Oldest time.Time
 	Newest time.Time
+	// Named is how many products came with a title, and Brands how many of
+	// them name each widely counterfeited brand (names from Vigie's own
+	// list, never the shop's text). Both are zero when prices were read
+	// from HTML, where titles are not reliable.
+	Named  int
+	Brands map[string]int
 }
 
 // DiscountedShare is Discounted/Sampled, or 0 for an empty sample.
@@ -94,6 +102,8 @@ func Collect(ctx context.Context, get Getter, baseURL, platform string, pages Li
 }
 
 type shopifyProduct struct {
+	Title     string `json:"title"`
+	Vendor    string `json:"vendor"`
 	CreatedAt string `json:"created_at"`
 	Variants  []struct {
 		Price          string  `json:"price"`
@@ -149,6 +159,7 @@ func ParseShopify(body []byte) (Stats, error) {
 		}
 		created, _ := time.Parse(time.RFC3339, p.CreatedAt)
 		b.add(price, ref, created)
+		b.name(p.Title, p.Vendor)
 	}
 	return b.stats(), nil
 }
@@ -168,6 +179,7 @@ func expectDelim(dec *json.Decoder, want json.Delim) error {
 // strings in the currency's minor unit.
 func ParseWooCommerce(body []byte) (Stats, error) {
 	var doc []struct {
+		Name   string `json:"name"`
 		Prices struct {
 			Price        string `json:"price"`
 			RegularPrice string `json:"regular_price"`
@@ -181,6 +193,7 @@ func ParseWooCommerce(body []byte) (Stats, error) {
 		price, _ := strconv.ParseFloat(p.Prices.Price, 64)
 		ref, _ := strconv.ParseFloat(p.Prices.RegularPrice, 64)
 		b.add(price, ref, time.Time{})
+		b.name(p.Name)
 	}
 	return b.stats(), nil
 }
@@ -191,6 +204,26 @@ type builder struct {
 	reductions []float64
 	oldest     time.Time
 	newest     time.Time
+	named      int
+	brands     map[string]int
+}
+
+// maxNamed bounds how many titles are searched for brand names.
+const maxNamed = 500
+
+// name records the brands named in one product's title or vendor.
+func (b *builder) name(texts ...string) {
+	text := strings.TrimSpace(strings.Join(texts, " "))
+	if text == "" || b.named >= maxNamed {
+		return
+	}
+	b.named++
+	for _, brand := range brands.Match(text) {
+		if b.brands == nil {
+			b.brands = map[string]int{}
+		}
+		b.brands[brand]++
+	}
 }
 
 func (b *builder) add(price, ref float64, created time.Time) {
@@ -212,7 +245,8 @@ func (b *builder) add(price, ref float64, created time.Time) {
 }
 
 func (b *builder) stats() Stats {
-	st := Stats{Source: b.source, Sampled: b.sampled, Discounted: len(b.reductions), Oldest: b.oldest.UTC(), Newest: b.newest.UTC()}
+	st := Stats{Source: b.source, Sampled: b.sampled, Discounted: len(b.reductions), Oldest: b.oldest.UTC(), Newest: b.newest.UTC(),
+		Named: b.named, Brands: b.brands}
 	if n := len(b.reductions); n > 0 {
 		sort.Float64s(b.reductions)
 		if n%2 == 1 {

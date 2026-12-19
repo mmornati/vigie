@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -25,6 +26,29 @@ func (fakeExecVerifier) VerifyExecutor(_ context.Context, tok string) (string, b
 	return "0e0e0e0e", tok == execToken
 }
 
+type fakeExecLog struct {
+	mu      sync.Mutex
+	version string
+	seen    int
+	jobs    []bool
+}
+
+func (l *fakeExecLog) ExecutorSeen(_ context.Context, _, version string, _ time.Time) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.seen, l.version = l.seen+1, version
+	return nil
+}
+
+func (l *fakeExecLog) ExecutorJob(_ context.Context, _ string, ok bool) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.jobs = append(l.jobs, ok)
+	return nil
+}
+
+var execLog = &fakeExecLog{}
+
 func executorServer(t *testing.T) (*executor.Hub, *httptest.Server) {
 	t.Helper()
 	hub := executor.NewHub()
@@ -33,6 +57,7 @@ func executorServer(t *testing.T) (*executor.Hub, *httptest.Server) {
 		Verifier:         fakeVerifier{tokens: map[string]string{goodToken: "0a1b2c3d"}},
 		Executors:        hub,
 		ExecutorVerifier: fakeExecVerifier{},
+		ExecutorLog:      execLog,
 	}
 	srv := httptest.NewServer(New(config.Config{CheckDeadline: time.Second}, slog.New(slog.NewTextHandler(io.Discard, nil)), api).Handler())
 	t.Cleanup(srv.Close)
@@ -93,6 +118,7 @@ func TestAnExecutorTakesAJobAndReturnsItsReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	client.Version = "v9.9.9"
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { client.Run(ctx); close(done) }()
@@ -111,5 +137,20 @@ func TestAnExecutorTakesAJobAndReturnsItsReport(t *testing.T) {
 	}
 	if rep.Domain != "shop.example.com" || rep.Platform != "shopify" || asked.Load() != "https://shop.example.com/products/x" {
 		t.Errorf("report %+v, asked %v", rep, asked.Load())
+	}
+	// The server noted that the executor is there, what it runs and that
+	// its job ended well. The count is read after the result was posted.
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		execLog.mu.Lock()
+		seen, version, jobs := execLog.seen, execLog.version, append([]bool(nil), execLog.jobs...)
+		execLog.mu.Unlock()
+		if seen > 0 && version == "v9.9.9" && len(jobs) == 1 && jobs[0] {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("status noted: seen=%d version=%q jobs=%v", seen, version, jobs)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

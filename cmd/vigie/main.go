@@ -64,13 +64,15 @@ func run(args []string) int {
 		return tokenCmd(args[1:])
 	case "executor":
 		return executorCmd()
+	case "executors":
+		return executorsCmd()
 	case "healthcheck":
 		return healthcheck()
 	case "version":
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|executor|check [-json] [-refresh] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|stats [-days N]|token add|executor|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|executor|executors|check [-json] [-refresh] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|stats [-days N]|token add|executor|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -105,7 +107,7 @@ func serve() int {
 	hub := executor.NewHub()
 	c.Remote = hub.Do
 	verifier := &auth.Verifier{Store: st}
-	api := &server.API{Checker: c, Verifier: verifier, TrustedProxies: cfg.TrustedProxies, Counter: st, Executors: hub, ExecutorVerifier: verifier}
+	api := &server.API{Checker: c, Verifier: verifier, TrustedProxies: cfg.TrustedProxies, Counter: st, Executors: hub, ExecutorVerifier: verifier, ExecutorLog: st}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -148,6 +150,7 @@ func executorCmd() int {
 		log.Error("invalid configuration", "error", err.Error())
 		return 2
 	}
+	client.Version = version
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs))
@@ -156,6 +159,88 @@ func executorCmd() int {
 	}
 	client.Run(ctx)
 	return 0
+}
+
+// executorsCmd lists the remote executors of this server and their state,
+// from what the server notes in its database: it works from another process
+// (docker exec) while the server runs.
+func executorsCmd() int {
+	cfg, err := config.FromEnv()
+	if err != nil || cfg.DBPath == "" {
+		fmt.Fprintln(os.Stderr, "VIGIE_DB_PATH must point at the database")
+		return 2
+	}
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer st.Close()
+	ctx := context.Background()
+	tokens, err := st.ListTokens(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	states, err := st.Executors(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	printExecutors(os.Stdout, tokens, states, time.Now(), version)
+	return 0
+}
+
+// connectedFor is how long after its last poll an executor counts as
+// connected: a poll is held 25 seconds and noted at both ends.
+const connectedFor = 60 * time.Second
+
+func printExecutors(w io.Writer, tokens []auth.Record, states map[string]store.ExecutorState, now time.Time, version string) {
+	n := 0
+	for _, t := range tokens {
+		if !t.IsExecutor() {
+			continue
+		}
+		n++
+		name := strings.TrimPrefix(t.Name, "executor:")
+		e, known := states[t.ID]
+		state := "never connected"
+		switch {
+		case t.Revoked:
+			state = "revoked"
+		case known && now.Sub(e.LastSeen) < connectedFor:
+			state = "connected"
+		case known:
+			state = "silent for " + since(now.Sub(e.LastSeen))
+		}
+		line := fmt.Sprintf("%s  %-20s  %s", t.ID, name, state)
+		if known {
+			line += fmt.Sprintf("  sites read %d, failed %d", e.Done, e.Failed)
+			if e.Version != "" {
+				line += "  version " + e.Version
+				if e.Version != version {
+					line += " (this server runs " + version + ": reports may be discarded)"
+				}
+			}
+		}
+		fmt.Fprintln(w, line)
+	}
+	if n == 0 {
+		fmt.Fprintln(w, "No executor. Create a token for one with: vigie token executor <name>")
+	}
+}
+
+// since renders a duration in the largest unit that fits.
+func since(d time.Duration) string {
+	switch {
+	case d < 2*time.Minute:
+		return fmt.Sprintf("%d s", int(d.Seconds()))
+	case d < 2*time.Hour:
+		return fmt.Sprintf("%d min", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d h", int(d.Hours()))
+	}
+	return fmt.Sprintf("%d days", int(d.Hours()/24))
 }
 
 // personalLink is the address that opens the web page of the server at

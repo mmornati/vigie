@@ -57,6 +57,8 @@ type API struct {
 	// remote executor uses to take work and return it.
 	Executors        *executor.Hub
 	ExecutorVerifier ExecutorVerifier
+	// ExecutorLog, when set, is told when executors ask for work.
+	ExecutorLog ExecutorLog
 }
 
 // Counter adds one to a named count of a day ("2006-01-02").

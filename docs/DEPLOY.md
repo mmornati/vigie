@@ -68,7 +68,18 @@ instance) reads those sites for the central server. It opens no port: it calls t
    VIGIE_VERSION=0.5.0 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7" docker compose -f docker-compose.executor.yml up -d
    ```
 
-3. `vigie stats` on the central server then counts the sites "read by a remote executor".
+3. On the central server, `vigie executors` shows whether it is there:
+
+   ```bash
+   docker exec vigie /vigie executors
+   ```
+
+   ```text
+   0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.5.0
+   ```
+
+   An executor is `connected` when it asked for work in the last minute, `silent for …` otherwise. A version
+   that differs from the server's is flagged. `vigie stats` counts the sites "read by a remote executor".
 
 What to know before running one at home:
 

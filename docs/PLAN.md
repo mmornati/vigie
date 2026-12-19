@@ -28,7 +28,8 @@ Reputation tools rated it "likely safe". Every red flag was detectable automatic
 ```
  Extension (Chrome/Edge/Firefox) ──┐
  iOS Shortcut (Share sheet) ───────┼─ HTTPS, POST /v1/check, Bearer token ─▶ Vigie API
- Android share (HTTP Shortcuts) ───┘                                        (Go, Docker, Coolify)
+ Android share (HTTP Shortcuts) ───┤                                        (Go, Docker, Coolify)
+ Web page served at "/" ───────────┘        Remote executor (2.3) ── polls ─▶
                                                                                   │
         guarded fetcher (untrusted targets)            fixed-host client (trusted APIs)
         ├─ shop pages: home, legal notice, CGV,        ├─ RDAP (IANA bootstrap → registry)
@@ -657,6 +658,8 @@ local models.
 |---|---|---|
 | Internet scanner without a token | use the server, find other services | auth on every route, generic 401, per-IP limit on failures |
 | Holder of a leaked token | SSRF into the VPS network, relay attacks on third parties, burn LLM budget | SSRF guard, per-token and per-target limits, daily LLM cap, revocation |
+| Compromised central server, or a malicious token holder, facing an executor | reach the executor's home network, read it, take the machine | one order ("read this address"), the same guarded fetcher, IPv4 only, mandatory deny list, public resolvers, reports without page content, no port, no shell (2.3) |
+| Malicious executor, or a stolen executor token | forge a verdict, put text before users | own token kind, jobs bound to the token, report checked field by field, verdict computed centrally; a false report on a site the server cannot read stays possible until revocation |
 | Operator of an assessed shop | get a green verdict, attack the server through its own pages | deterministic scoring, `unknown` state, LLM rules of 4.2, size/time caps, no JS execution |
 | Anyone reading the public repo | learn secrets, personal data | secrets only in env, scrubbed fixtures, hashes in the network list |
 
@@ -718,7 +721,8 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
 - HTTPS only (Coolify/Traefik + Let's Encrypt), HSTS.
 - One token per person: 32 random bytes from `crypto/rand`, shown once. The database stores only the SHA-256
   hash, a label and a creation date. Comparison in constant time. Revocation by CLI.
-- Rate limits: 30 checks/hour per token; 10 failed authentications/minute per IP; a global
+- Rate limits: 30 checks/hour per token; 10 failed authentications/minute per IP, after which
+  only wrong tokens are refused, since addresses are shared; a global
   semaphore of 4 concurrent checks to protect the VPS.
 - Per-target throttle: at most one uncached analysis of a given domain per 10 minutes, so
   Vigie cannot be used to hammer a shop.
@@ -801,6 +805,9 @@ DNS level only rather than move the service home for one signal. A home deployme
 valid choice for a different reason: with a mesh VPN the API is not exposed to the internet
 at all.
 
+Since v0.5 the choice is no longer exclusive: the server stays on the VPS, and a remote executor
+(2.3) at home reads the shops that refuse the VPS.
+
 ## 6. Clients
 
 - **Extension (MV3, one codebase)**: toolbar button → `POST /v1/check` → popup with verdict,
@@ -833,6 +840,12 @@ at all.
     browser's own short error (`TypeError: Load failed`, `timeout`, `offline`), so that a lost
     connection can be told from a blocked request.
   - It cannot see the product page: only the extension sends the article (S15).
+  - It installs as an app: manifest, maskable and Apple icons, the browser's install prompt where
+    there is one, the two taps to make on an iPhone otherwise. An app installed on iOS has its own
+    storage and cannot open a link, so the token field also accepts the whole personal link.
+  - No service worker: nothing works without the server, and a cached page would outlive a fix.
+    For the same reason it is no share target: that takes a service worker, or the address in a
+    query string, which proxies log.
 - **iOS Shortcut**: Share sheet → "Vigie" → `POST` with JSON body and `Authorization` header →
   verdict shown. The token is asked through an **import question**, so the shared shortcut
   file never contains a token.

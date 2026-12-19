@@ -1,7 +1,7 @@
 # Use it
 
-Vigie has no web page of its own. It is a server you ask from the place you already are. Everything below
-needs two things from whoever runs the server: **its address** and **your personal token**.
+Vigie is a server you ask from its own web page, or from the place you already are. Everything below needs two
+things from whoever runs the server: **its address** and **your personal token**. A personal link holds both.
 
 ## Browser extension
 
@@ -32,12 +32,25 @@ server only: yours. For Safari on a Mac, a locally signed build is attached to
 ## Web page
 
 The server has a page of its own, at its address (`https://vigie.example/`). Paste the address of a shop, or
-a whole message that contains one, and press **Check**. Nothing to install; on a phone, "Add to Home Screen"
-gives it an icon.
+a whole message that contains one, and press **Check**.
 
 The first time, the page needs your token. The person who runs the server sends you a **personal link**: open
 it once on each device and it is done. The link is as secret as the token: do not forward it. "Remove the
 token from this device" at the bottom of the page forgets it.
+
+### Install it as an app
+
+The page can sit on the home screen, with its icon and without the browser's bars.
+
+- **iPhone, iPad**: open the page in Safari, tap **Share**, then **Add to Home Screen**. The installed app does
+  not share Safari's storage, so it asks for the token once: **paste your personal link** in it.
+- **Android, and Chrome or Edge on a computer**: press **Install** at the bottom of the page when it appears,
+  or use the browser's menu, **Install app** or **Add to Home screen**.
+
+The app needs a connection: the server does the work. It does not appear in the phone's share menu; for that,
+use the [Shortcut or HTTP Shortcuts](MOBILE.md).
+
+### What it sends
 
 The page sends the site's address only. It cannot see the product you were looking at: for that, use the
 browser extension.

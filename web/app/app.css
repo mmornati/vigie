@@ -43,3 +43,5 @@ li::before { position: absolute; left: 2px; font-weight: 700; }
 .age button { min-height: 36px; padding: 5px 10px; font-size: 13px; }
 .disclaimer { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .foot { margin: 28px 0 0; text-align: center; }
+.install { margin: 24px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; }
+.install[hidden] { display: none; }

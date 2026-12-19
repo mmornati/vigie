@@ -32,3 +32,26 @@ export function failureNote(error, timedOut, online) {
   const message = String(error?.message || "").replace(/[^ -~]/g, "").replace(/https?:\S+/g, "").trim().slice(0, 60);
   return " (" + name + (message ? ": " + message : "") + ")";
 }
+
+/**
+ * The token in what a person pasted when setting a device up: the token
+ * alone, or the whole personal link. Returns "" when there is none.
+ */
+export function tokenIn(text) {
+  const m = /vg_[0-9a-f]{8}_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/.exec(String(text || "").slice(0, 400));
+  return m && validToken(m[0]) ? m[0] : "";
+}
+
+/**
+ * How this device can put the page on its home screen: "installed" when it
+ * already runs from there, "prompt" when the browser offers to install it,
+ * "ios" when the person must use the Share menu, "" when nothing is known.
+ */
+export function installWay(standalone, canPrompt, userAgent, touchPoints) {
+  if (standalone) return "installed";
+  if (canPrompt) return "prompt";
+  const ua = String(userAgent || "");
+  // An iPad says it is a Mac; it is told apart by its touch screen.
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+  return apple ? "ios" : "";
+}

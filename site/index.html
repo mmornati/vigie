@@ -71,9 +71,10 @@
 <section id="use">
   <div class="wrap">
     <p class="eyebrow">How you use it</p>
-    <h2>There is no website to visit. Vigie comes to the page you are on.</h2>
-    <p class="lead">Vigie is a small server with an API. Your family reaches it from where they already are: the browser toolbar or the share sheet of their phone. Each person gets a personal token.</p>
+    <h2>Paste an address, or check the page you are on.</h2>
+    <p class="lead">Vigie is a small server with an API. Your family reaches it from where they already are: the server's own page, the browser toolbar or the share sheet of their phone. Each person gets a personal token.</p>
     <div class="ways">
+      <div class="way"><span class="tag">Any device</span><h3>Web page</h3><p>Your server has its own page. Open it, paste the shop's address, read the answer. It installs on a phone like an app.</p><a href="docs/USAGE/#web-page">Use the page</a></div>
       <div class="way"><span class="tag">Computer</span><h3>Browser extension</h3><p>Chrome, Edge, Brave and Firefox. Open the shop, click the Vigie button, read the verdict in the popup.</p><a href="https://github.com/mmornati/vigie/tree/main/extension#readme">Install the extension</a></div>
       <div class="way"><span class="tag">iPhone, iPad</span><h3>Shortcut</h3><p>Add the ready-made shortcut in one tap, give it your server and your token. Then in Safari: Share, Vigie.</p><a href="docs/MOBILE/">Install on iPhone</a></div>
       <div class="way"><span class="tag">Android</span><h3>Share to Vigie</h3><p>The same gesture with the free HTTP Shortcuts app: share the page, read the answer.</p><a href="docs/MOBILE/">Android recipe</a></div>
@@ -144,7 +145,8 @@
       <div class="rule"><h3>Nothing about who asked</h3><p>The cache stores the site, the result and dates. The database keeps only a hash of each token.</p></div>
       <div class="rule"><h3>The verdict is plain code</h3><p>Rules and a score you can read. No model decides whether a shop is safe.</p></div>
       <div class="rule"><h3>Models may add a reason, never remove one</h3><p>The optional AI layer answers narrow questions about the pages. A page that tells the model to vouch for the shop changes nothing.</p></div>
-      <div class="rule"><h3>A guarded fetcher</h3><p>No private addresses, at most three redirects, a size and time budget, and no script from the shop is ever run.</p></div>
+      <div class="rule"><h3>A guarded fetcher</h3><p>No private addresses, even after a redirect, at most three redirects, a size and time budget, and no script from the shop is ever run.</p></div>
+      <div class="rule"><h3>A second pair of eyes, safely</h3><p>Some shops refuse data centres. An optional executor at home reads them for your server: it opens no port, keeps nothing and cannot reach your devices. <a href="docs/SAFEGUARDS/">Safeguards</a></p></div>
       <div class="rule"><h3>Any model, or none</h3><p>Off by default. Works with the Anthropic API, any OpenAI-compatible server including local models, and decision models through a gateway.</p></div>
     </div>
   </div>
@@ -173,7 +175,7 @@ go build -o vigie ./cmd/vigie
 ./vigie check -lang en https://shop.example/</pre></div>
       <div class="step"><h3>Run the server</h3><p>Behind a reverse proxy with TLS. The <a href="docs/DEPLOY/">deployment checklist</a> lists the two variables to set.</p>
 <pre>docker compose up -d --build</pre></div>
-      <div class="step"><h3>Give each person a token</h3><p>Shown once. Paste it in the extension's options or in the phone shortcut.</p>
+      <div class="step"><h3>Give each person a token</h3><p>Shown once. Paste it in the web page, the extension's options or the phone shortcut.</p>
 <pre>docker exec vigie /vigie token add "Mum"</pre></div>
     </div>
   </div>

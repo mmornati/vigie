@@ -1,6 +1,7 @@
 # Deployment
 
-Vigie is one container with one volume. Put it behind a reverse proxy that terminates TLS; never expose
+Vigie is one container with one volume, and optionally a second container on another network
+(see [Architecture](ARCHITECTURE.md)). Put the server behind a reverse proxy that terminates TLS; never expose
 port 8080 directly.
 
 ## Checklist
@@ -11,12 +12,14 @@ port 8080 directly.
    always refused, but only you know your public addresses; with them listed, a check can never be pointed
    back at the host's other services.
 3. **`VIGIE_TRUSTED_PROXIES`** = the network the proxy connects from (for Docker, the proxy network's subnet).
-   Without it every request appears to come from the proxy, and one person's failed logins would lock out
-   everyone.
+   Without it every request appears to come from the proxy, and the limit on wrong tokens counts everybody
+   together. With Cloudflare in front, see [below](#behind-cloudflare).
 4. **Dedicated network.** Do not attach the container to networks shared with other applications.
 5. **Keep the hardening** from `docker-compose.yml`: read-only root filesystem, no capabilities,
    `no-new-privileges`, non-root user, memory and process limits. `/data` is the only writable path.
-6. **Create one token per person** (see [API.md](API.md)) and hand each over through a channel you trust.
+6. **Set `VIGIE_PUBLIC_URL`** to the address people use, then **create one token per person**
+   (see [API.md](API.md)): `vigie token add` also prints a personal link that sets the
+   [web page](USAGE.md#web-page) up. Hand each over through a channel you trust.
 7. **Back up the volume** if you care about not re-issuing tokens. It holds token hashes, cached results and what the server learnt of the shops found at high risk;
    nothing about who checked what.
 
@@ -46,6 +49,23 @@ or the extension's **Check again** replaces one at once.
 Deploy the repository as a *Docker Compose* application. Set the variables above in the application's
 environment, assign the domain to the `vigie` service on port 8080, and remove the `ports:` mapping (Traefik
 reaches the container over its own network; set `VIGIE_TRUSTED_PROXIES` to that network's subnet).
+
+`vigie` commands are run from the host, not from inside the container, which has no shell:
+`docker exec <container> /vigie executors`. In Coolify, use the **Terminal** page on the server.
+
+A redeployment can answer `502` for a few seconds while the containers are swapped. Executors reconnect by
+themselves.
+
+## Behind Cloudflare
+
+Two proxies then stand before Vigie, and it sees Cloudflare's address instead of the visitor's. Checks and
+tokens work; only the limit on wrong tokens loses its meaning, since the address changes from one request to
+the next. To restore it, declare [Cloudflare's ranges](https://www.cloudflare.com/ips/) in both places:
+
+- in Traefik, `forwardedHeaders.trustedIPs` of the entry point, so that it keeps the visitor's address;
+- in `VIGIE_TRUSTED_PROXIES`, next to the network Traefik connects from.
+
+Do it only if the server cannot be reached without going through Cloudflare.
 
 ## Outbound connections
 

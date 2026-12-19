@@ -17,6 +17,8 @@ nav:
   - API: API.md
   - Phones: MOBILE.md
   - Deployment: DEPLOY.md
+  - Architecture: ARCHITECTURE.md
+  - Safeguards: SAFEGUARDS.md
   - Known networks: NETWORKS.md
   - Design and plan: PLAN.md
   - Website: https://mmornati.github.io/vigie/

@@ -14,15 +14,17 @@ const pageCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-sr
 // webFiles are the only files served, with their types: there is no
 // directory to walk and no name taken from the request reaches the disk.
 var webFiles = map[string]string{
-	"index.html":           "text/html; charset=utf-8",
-	"app.js":               "text/javascript; charset=utf-8",
-	"page.js":              "text/javascript; charset=utf-8",
-	"lib.js":               "text/javascript; charset=utf-8",
-	"app.css":              "text/css; charset=utf-8",
-	"manifest.webmanifest": "application/manifest+json",
-	"icon.svg":             "image/svg+xml",
-	"icon-192.png":         "image/png",
-	"icon-512.png":         "image/png",
+	"index.html":            "text/html; charset=utf-8",
+	"app.js":                "text/javascript; charset=utf-8",
+	"page.js":               "text/javascript; charset=utf-8",
+	"lib.js":                "text/javascript; charset=utf-8",
+	"app.css":               "text/css; charset=utf-8",
+	"manifest.webmanifest":  "application/manifest+json",
+	"icon.svg":              "image/svg+xml",
+	"icon-192.png":          "image/png",
+	"icon-512.png":          "image/png",
+	"icon-180.png":          "image/png",
+	"icon-maskable-512.png": "image/png",
 }
 
 // registerWeb serves the page at "/" and its files under "/app/". The page

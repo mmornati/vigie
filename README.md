@@ -37,6 +37,7 @@ flag a shop that was created last week, before anyone has had time to complain a
 | You are on | You use | |
 |---|---|---|
 | A computer | The browser extension: Chrome, Edge, Brave, Firefox, and Safari on a Mac | [Guide](extension/README.md) |
+| Any phone, tablet or computer | The server's own web page: open it, paste the shop's address | [Guide](docs/USAGE.md#web-page) |
 | An iPhone or iPad | A ready-made Shortcut: one tap to add, then **Share → Vigie** | [Install](docs/MOBILE.md) |
 | An Android phone | The HTTP Shortcuts app, from the share menu | [Recipe](docs/MOBILE.md) |
 | A terminal or a script | `vigie check`, or `POST /v1/check` | [API](docs/API.md) |
@@ -134,6 +135,8 @@ The report gives the verdict, the score, the share of checks that could be run, 
 | `VIGIE_DB_PATH` | `/data/vigie.db` in the image | SQLite file: token hashes, the result cache (site, result, dates; nothing about who asked) and digests of the shops found at high risk. Required to serve |
 | `VIGIE_TRUSTED_PROXIES` | – | Networks of the reverse proxy in front, so the real client address is used |
 | `VIGIE_NETWORKS_FILE` | – | Your own [known-network list](docs/NETWORKS.md) |
+| `VIGIE_WEB` | `on` | Serve the web page at `/` ([guide](docs/USAGE.md#web-page)). The page is public; a check still needs a token. `off` removes it |
+| `VIGIE_PUBLIC_URL` | | The server's public address (`https://vigie.example`). When set, `vigie token add` also prints the personal link that sets a device up for the web page |
 | `VIGIE_HISTORY` | `on` | When a registry publishes no registration date, ask the Wayback Machine and the certificate logs (crt.sh) when the domain was first seen. Only the domain name is sent. `off` disables it |
 | `VIGIE_LEARN_NETWORKS` | `on` | Remember digests of what identifies the operator of each shop found at high risk, so that their next shop is recognised ([details](docs/NETWORKS.md)). `off` disables it |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |

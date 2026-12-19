@@ -4,12 +4,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -156,6 +158,20 @@ func executorCmd() int {
 	return 0
 }
 
+// personalLink is the address that opens the web page of the server at
+// public with token already in place; "" when public is empty.
+func personalLink(public, token string) (string, error) {
+	public = strings.TrimSpace(public)
+	if public == "" {
+		return "", nil
+	}
+	u, err := url.Parse(public)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("must look like https://vigie.example")
+	}
+	return "https://" + u.Host + "/#token=" + token, nil
+}
+
 // tokenCmd manages the per-person API tokens. It is the only way to create
 // one: there is no HTTP endpoint for it.
 func tokenCmd(args []string) int {
@@ -189,6 +205,14 @@ func tokenCmd(args []string) int {
 		}
 		fmt.Fprintf(os.Stderr, "Token %s created for %q. It is shown once and cannot be recovered:\n", rec.ID, rec.Name)
 		fmt.Println(plain)
+		// With the server's public address, also the link that sets a
+		// device up in one tap. The token sits after "#", the part of an
+		// address that is never sent to a server.
+		if link, lerr := personalLink(os.Getenv("VIGIE_PUBLIC_URL"), plain); lerr != nil {
+			fmt.Fprintln(os.Stderr, "VIGIE_PUBLIC_URL:", lerr)
+		} else if link != "" {
+			fmt.Fprintf(os.Stderr, "Personal link for the web page (send it to that person only):\n%s\n", link)
+		}
 		return 0
 	case args[0] == "executor" && len(args) == 2:
 		plain, rec, err := auth.GenerateExecutor(args[1])

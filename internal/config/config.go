@@ -31,6 +31,9 @@ type Config struct {
 	DBPath string
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix
+	// Web serves the page where a person pastes a shop's address. The page
+	// is public; a check still needs a personal token.
+	Web bool
 	// History lets a check ask the Wayback Machine and the Certificate
 	// Transparency logs when a domain was first seen.
 	History bool
@@ -139,6 +142,13 @@ func FromEnv() (Config, error) {
 	case "off":
 	default:
 		return Config{}, fmt.Errorf("VIGIE_LEARN_NETWORKS: must be \"on\" or \"off\"")
+	}
+	switch v := os.Getenv("VIGIE_WEB"); v {
+	case "", "on":
+		c.Web = true
+	case "off":
+	default:
+		return Config{}, fmt.Errorf("VIGIE_WEB: must be \"on\" or \"off\"")
 	}
 	switch v := os.Getenv("VIGIE_HISTORY"); v {
 	case "", "on":

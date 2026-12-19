@@ -37,7 +37,7 @@ jobs:
       - name: Tests
         run: |
           go test -count=1 ./...
-          node --test extension/tests/lib.test.mjs
+          node --test extension/tests/lib.test.mjs web/tests/page.test.mjs
       - name: Binaries, extension, checksums
         run: ./scripts/release.sh "$TAG" dist
       - name: Images for amd64 and arm64

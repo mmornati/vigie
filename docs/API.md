@@ -85,6 +85,11 @@ can show the age of what it displays.
 
 A report with `"remote": true` was read by a remote executor because this server could not read the site.
 
+## The web page
+
+`GET /` serves a page where a person pastes a shop's address; its files are under `/app/`. It is a client
+like the others: it calls `POST /v1/check` with the person's token. `VIGIE_WEB=off` removes it.
+
 ## Executor routes
 
 `POST /v1/executor/poll` and `POST /v1/executor/result` are for remote executors (`vigie executor`), not for

@@ -20,6 +20,10 @@ services:
       # the failed-login limit. Leave empty when no proxy sits in front.
       VIGIE_TRUSTED_PROXIES: "${VIGIE_TRUSTED_PROXIES:-}"
       VIGIE_HISTORY: "${VIGIE_HISTORY:-on}"
+      # The web page at "/" and, for the personal links printed by
+      # `vigie token add`, the address people reach this server at.
+      VIGIE_WEB: "${VIGIE_WEB:-on}"
+      VIGIE_PUBLIC_URL: "${VIGIE_PUBLIC_URL:-}"
       VIGIE_LEARN_NETWORKS: "${VIGIE_LEARN_NETWORKS:-on}"
       VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
       VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"

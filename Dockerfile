@@ -14,6 +14,8 @@ RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY data ./data
 COPY internal ./internal
+COPY web/embed.go ./web/embed.go
+COPY web/app ./web/app
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/vigie ./cmd/vigie
 # Empty directory for the database volume, owned by the runtime user below.

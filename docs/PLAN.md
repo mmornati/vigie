@@ -106,6 +106,9 @@ for SQLite (`modernc.org/sqlite`, pure Go) and the official Anthropic SDK.
 2. Resolve redirects (ad links, shorteners) through the guarded fetcher, max 3 hops. The cache
    key is the registrable domain of the final URL.
 3. Cache lookup. Hit → return.
+   When the address given is a page of the shop that does not answer 200 (shops often refuse
+   product pages to automated clients, or the product is gone), the check starts again from
+   the home page of the same host: the shop is assessed, not the page.
 4. Run signal collectors concurrently (goroutines under one `context` deadline), each with
    its own timeout. Global deadline
    **15 s**; a collector that misses it yields `unknown`, never a silent pass.
@@ -143,11 +146,11 @@ The first draft only had "penalty or nothing", so a shop that blocks every reque
 | S5 | ≥ 70 % of products discounted and median discount ≥ 40 % | product data, see 3.4 | 20 | Minimum sample 20 products, else `unknown`. |
 | S6 | No phone number anywhere | contact + legal pages | 5 | |
 | S7 | Contact e-mail cannot receive mail | DNS, optionally SMTP | 30 | Two levels, see 3.5. No contact e-mail at all: 10. The address checked is the one on the shop's own domain when there is one. |
-| S8 | Return address "sent by e-mail on request", returns to Asia, partial refunds only | returns policy / CGV | 15 | Read in French, English, German, Italian, Spanish and Dutch, like S9, S10 and the history claim of S14. |
+| S8 | Return address "sent by e-mail on request", returns to Asia, partial refunds only | returns policy / CGV | 15 | Read in French, English, German, Italian, Spanish and Dutch, like S9, S10 and the history claim of S14. A shop whose own site answers "not found" (404 or 410) for both its returns policy and its terms of sale publishes nothing about sending an order back: a hit of 10 (`returns_policy_absent`). Pages that are refused or cannot be read stay `unknown`. |
 | S9 | Ships from Asia (15), from outside the EU (10), customs duties on a domestic delivery (5) | CGV / shipping / FAQ | 15 | |
 | S10 | "Store closing / liquidation / fin de stock" storytelling | homepage, banners | 15 | |
 | S11 | Matches a known network | local list + fingerprints, see 3.6 | 25 hard / 5 soft | |
-| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. On a shop presented as French and written in French, a seller who is named but whose legal notice and terms leave out at least three of the four statements the law requires of every seller (registration number, host, right of withdrawal, consumer mediator) is a hit of 10 (`legal_mentions_missing`), which is not a hard finding. One or two missing are common on honest small shops and count for nothing. |
+| S13 | No legal notice, no identifiable legal entity, or unfilled template placeholders | site pages | 25 | New. A shop with no named seller is one of the strongest signals. What a notice says about the shop's providers (its host, its payment service, its web agency) is set aside first: their name, number, address and e-mail never stand for the seller's. On a shop presented as French and written in French, a seller who is named but whose legal notice and terms leave out at least three of the four statements the law requires of every seller (registration number, host, right of withdrawal, consumer mediator) is a hit of 10 (`legal_mentions_missing`), which is not a hard finding. One or two missing are common on honest small shops and count for nothing. When only the home page could be read, the signal is `unknown`, unless the site itself answered "not found" for both its legal notice and its terms (on Shopify, the standard policy addresses): then the shop has no legal notice, and that is the hit. |
 | S14 | Whole catalogue created in the last 90 days while the shop claims years of history | product `created_at` | 10 | New. Needs product data, else `unknown`. |
 
 #### 3.2.1 Domain age without a registry date
@@ -772,7 +775,7 @@ at all.
 | M3 | Tokens + CLI, rate limits, per-target throttle, deploy on Coolify, port 25 / PTR check | a family token works from outside; an unauthenticated or revoked token gets 401; the API cannot reach other Coolify services (tested from inside the container) |
 | M4 | Extension (Chrome, Firefox), iOS Shortcut, Android share | one-tap check on every family device |
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
-| M6 | Measured calibration on 35 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
+| M6 | Measured calibration on 36 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
 
 ## 8. Repo layout (target)
 

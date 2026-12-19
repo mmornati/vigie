@@ -1,0 +1,27 @@
+{
+  "url": "https://maison-lumiere-fixture.com/products/sac-cuir-noir",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S1": "hit",
+    "S8": "hit/returns_policy_absent",
+    "S13": "hit/no_legal_notice"
+  },
+  "mx": [
+    "maison-lumiere-fixture.com"
+  ],
+  "routes": {
+    "https://maison-lumiere-fixture.com/products/sac-cuir-noir": {
+      "status": 429
+    },
+    "https://maison-lumiere-fixture.com/": {
+      "file": "home.html"
+    },
+    "https://maison-lumiere-fixture.com/pages/contact": {
+      "file": "contact.html"
+    },
+    "https://rdap.verisign.com/com/v1/domain/maison-lumiere-fixture.com": {
+      "file": "rdap.json"
+    }
+  }
+}

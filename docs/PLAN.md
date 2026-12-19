@@ -823,6 +823,9 @@ at all.
     The page shares the extension's `lib.js` (a test keeps the two copies identical) and
     renders with `textContent` only.
   - Like the extension, it sends the site's origin, never the path or the pasted text.
+  - A request the browser could not complete is sent once more, then reported with the
+    browser's own short error (`TypeError: Load failed`, `timeout`, `offline`), so that a lost
+    connection can be told from a blocked request.
   - It cannot see the product page: only the extension sends the article (S15).
 - **iOS Shortcut**: Share sheet → "Vigie" → `POST` with JSON body and `Authorization` header →
   verdict shown. The token is asked through an **import question**, so the shared shortcut

@@ -1,7 +1,7 @@
 // The web page of a Vigie server: paste a shop's address, read the result.
 // Same origin as the API, no third-party code, nothing rendered as HTML.
 import { ageOf, checkBody, errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
-import { addressIn, tokenFromHash } from "./page.js";
+import { addressIn, failureNote, tokenFromHash } from "./page.js";
 
 const lang = pickLang(navigator.language);
 const $ = (id) => document.getElementById(id);
@@ -124,9 +124,8 @@ async function check(origin, refresh) {
   $("go").disabled = true;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 90000);
-  let response;
-  try {
-    response = await fetch("/v1/check", {
+  const send = () =>
+    fetch("/v1/check", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + getToken() },
       body: JSON.stringify(checkBody(origin, lang, refresh, null)),
@@ -136,8 +135,21 @@ async function check(origin, refresh) {
       referrerPolicy: "no-referrer",
       signal: abort.signal,
     });
-  } catch {
-    return status(t(lang, "errNetwork"));
+  let response;
+  try {
+    try {
+      response = await send();
+    } catch (e) {
+      // A phone that changes network loses a request now and then: asking
+      // again is harmless, the answer is the same.
+      if (abort.signal.aborted) throw e;
+      await new Promise((r) => setTimeout(r, 800));
+      response = await send();
+    }
+  } catch (e) {
+    // The browser's own words for the failure, so that the person who runs
+    // the server can tell a lost connection from a blocked request.
+    return status(t(lang, "errNetwork") + failureNote(e, abort.signal.aborted, navigator.onLine));
   } finally {
     clearTimeout(timer);
     $("go").disabled = false;

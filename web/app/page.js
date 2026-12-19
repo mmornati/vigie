@@ -21,3 +21,14 @@ export function addressIn(text) {
   const name = /(?:^|\s)((?:[a-z0-9-]+\.)+[a-z]{2,24})(?:[/?#][^\s]*)?(?=\s|$)/i.exec(s);
   return name ? "https://" + name[1].toLowerCase() + "/" : "";
 }
+
+// failureNote is the short technical note shown after "cannot reach the
+// server": what the browser said, in its own words. Nothing in it comes from
+// a site or from the server.
+export function failureNote(error, timedOut, online) {
+  if (timedOut) return " (timeout)";
+  if (online === false) return " (offline)";
+  const name = String(error?.name || "Error").replace(/[^A-Za-z]/g, "").slice(0, 24);
+  const message = String(error?.message || "").replace(/[^ -~]/g, "").replace(/https?:\S+/g, "").trim().slice(0, 60);
+  return " (" + name + (message ? ": " + message : "") + ")";
+}

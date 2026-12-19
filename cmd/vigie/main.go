@@ -218,7 +218,10 @@ func printExecutors(w io.Writer, tokens []auth.Record, states map[string]store.E
 			line += fmt.Sprintf("  sites read %d, failed %d", e.Done, e.Failed)
 			if e.Version != "" {
 				line += "  version " + e.Version
-				if e.Version != version {
+				// A build without a number (from the sources, as Coolify
+				// does) cannot be compared: only two numbered versions
+				// that differ are worth a warning.
+				if e.Version != version && version != "dev" && e.Version != "dev" {
 					line += " (this server runs " + version + ": reports may be discarded)"
 				}
 			}

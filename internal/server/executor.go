@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
+	"time"
 
 	"github.com/mmornati/vigie/internal/auth"
 	"github.com/mmornati/vigie/internal/executor"
@@ -15,6 +17,32 @@ import (
 // family's: neither kind is accepted for the other.
 type ExecutorVerifier interface {
 	VerifyExecutor(ctx context.Context, plaintext string) (id string, ok bool)
+}
+
+// ExecutorLog notes when executors ask for work and how their jobs end, so
+// that the operator can see which ones are there. It is told nothing about
+// the sites.
+type ExecutorLog interface {
+	ExecutorSeen(ctx context.Context, id, version string, now time.Time) error
+	ExecutorJob(ctx context.Context, id string, ok bool) error
+}
+
+// VersionHeader carries the version an executor runs.
+const VersionHeader = "X-Vigie-Version"
+
+var reVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,31}$`)
+
+// seen notes an executor's poll. Failures are ignored: a status that could
+// not be written must not stop the work.
+func (a *api) seen(r *http.Request, id string) {
+	if a.ExecutorLog == nil {
+		return
+	}
+	version := r.Header.Get(VersionHeader)
+	if !reVersion.MatchString(version) {
+		version = ""
+	}
+	_ = a.ExecutorLog.ExecutorSeen(context.WithoutCancel(r.Context()), id, version, a.Now())
 }
 
 // maxResultBytes caps a report sent back by an executor.
@@ -54,7 +82,11 @@ func (a *api) handleExecutorPoll(w http.ResponseWriter, r *http.Request) {
 	// The body is read to its end so that the server notices an executor
 	// that goes away while its poll is held open.
 	_, _ = io.Copy(io.Discard, r.Body)
+	// Noted when the poll starts and when it ends: an executor that is
+	// connected is never more than one poll old.
+	a.seen(r, id)
 	job, ok := a.Executors.Next(r.Context(), id)
+	a.seen(r, id)
 	if !ok {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -87,6 +119,9 @@ func (a *api) handleExecutorResult(w http.ResponseWriter, r *http.Request) {
 	if !a.Executors.Finish(id, res.ID, res.Report) {
 		writeError(w, http.StatusNotFound, "unknown_job")
 		return
+	}
+	if a.ExecutorLog != nil {
+		_ = a.ExecutorLog.ExecutorJob(context.WithoutCancel(r.Context()), id, res.Report != nil)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

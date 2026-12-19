@@ -52,7 +52,10 @@ type Client struct {
 	// Check reads a shop; it must apply the address policy itself.
 	Check func(ctx context.Context, rawURL string) (*check.Report, error)
 	Log   *slog.Logger
-	limit *ratelimit.Limiter
+	// Version is the version this executor runs, told to the central
+	// server so that its operator can see a mismatch.
+	Version string
+	limit   *ratelimit.Limiter
 }
 
 // NewClient validates the central server's address. It must be https, or a
@@ -143,6 +146,9 @@ func (c *Client) post(ctx context.Context, path string, body []byte) (*http.Resp
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
+	if c.Version != "" {
+		req.Header.Set("X-Vigie-Version", c.Version)
+	}
 	return c.http.Do(req)
 }
 

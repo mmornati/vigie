@@ -150,6 +150,9 @@ on another network. The central server keeps everything else.
 - **Authentication**: TLS to the central server (https is required, redirects are not
   followed) and an executor token (`vx_…`, created with `vigie token executor <name>`,
   revocable). An executor token runs no check and a person's token takes no work.
+- **State**: the central server notes, per executor token, when it last asked for work, the
+  version it runs and how many jobs it returned or failed, never which sites.
+  `vigie executors` prints it from the database, so it works beside a running server.
 - **Limits of the first version**: the model layer and the network memory (S11) apply to
   sites read by the central server only; a remotely read report says so (`remote: true`).
 

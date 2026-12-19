@@ -42,6 +42,13 @@ CREATE TABLE IF NOT EXISTS flagged (
 	PRIMARY KEY (fingerprint, host)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS flagged_host ON flagged(host);
+CREATE TABLE IF NOT EXISTS executors (
+	id        TEXT PRIMARY KEY,
+	last_seen INTEGER NOT NULL,
+	version   TEXT NOT NULL DEFAULT '',
+	done      INTEGER NOT NULL DEFAULT 0,
+	failed    INTEGER NOT NULL DEFAULT 0
+) STRICT;
 CREATE TABLE IF NOT EXISTS counters (
 	day  TEXT NOT NULL,
 	name TEXT NOT NULL,
@@ -269,4 +276,52 @@ func (s *Store) Counts(ctx context.Context, since string, now time.Time) (totals
 		return nil, 0, fmt.Errorf("store: %w", err)
 	}
 	return totals, remembered, nil
+}
+
+// ExecutorState is what the server noted about a remote executor: when it
+// last asked for work, the version it runs and how its jobs ended. It holds
+// nothing about the sites it read.
+type ExecutorState struct {
+	ID       string
+	LastSeen time.Time
+	Version  string
+	Done     int
+	Failed   int
+}
+
+// ExecutorSeen notes that the executor with this token id asked for work.
+func (s *Store) ExecutorSeen(ctx context.Context, id, version string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO executors(id, last_seen, version) VALUES(?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET last_seen = excluded.last_seen, version = excluded.version`, id, now.Unix(), version)
+	return err
+}
+
+// ExecutorJob counts a job the executor returned, read (ok) or failed.
+func (s *Store) ExecutorJob(ctx context.Context, id string, ok bool) error {
+	col := "failed"
+	if ok {
+		col = "done"
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE executors SET `+col+` = `+col+` + 1 WHERE id = ?`, id)
+	return err
+}
+
+// Executors returns what was noted about every executor that ever connected.
+func (s *Store) Executors(ctx context.Context) (map[string]ExecutorState, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, last_seen, version, done, failed FROM executors`)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]ExecutorState{}
+	for rows.Next() {
+		var e ExecutorState
+		var seen int64
+		if err := rows.Scan(&e.ID, &seen, &e.Version, &e.Done, &e.Failed); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		e.LastSeen = time.Unix(seen, 0).UTC()
+		out[e.ID] = e
+	}
+	return out, rows.Err()
 }

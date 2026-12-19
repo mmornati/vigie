@@ -62,6 +62,7 @@ commands for whoever runs the server:
 |---|---|
 | `vigie token add <name>`, `list`, `revoke <id>` | personal tokens ([API](API.md#tokens)) |
 | `vigie token executor <name>` | token of a remote executor ([deployment](DEPLOY.md#optional-a-remote-executor)) |
+| `vigie executors` | the remote executors of this server and their state: connected, silent, never connected, version, sites read |
 | `vigie executor` | run as a remote executor: reads sites for a central server, listens on no port |
 | `vigie stats` | how many answers were given, by verdict ([API](API.md#usage-figures)) |
 | `vigie fingerprint <url>` | what could tie a shop to others, as an entry for [your list](NETWORKS.md) |

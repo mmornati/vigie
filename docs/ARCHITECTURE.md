@@ -31,8 +31,8 @@ Vigie is one program. The same binary is the server, the optional remote executo
 
 ## The life of a check
 
-1. A client sends **the address of the site** and a personal token. The extension may add the brand, name and
-   price of the product on screen; the other clients send the address only.
+1. A client sends **the address of the site** and a personal token. The extension adds the title and
+   the declared brand of the product on screen; the other clients send the address only.
 2. The server authenticates the token before it looks at anything else, then answers from its cache when it
    read this site recently.
 3. Otherwise it reads the shop's public pages through the guarded fetcher, and asks the registries.
@@ -52,8 +52,8 @@ All of them call the same endpoint with the same kind of token.
 | Client | Sends | Keeps the token in |
 |---|---|---|
 | [Web page](USAGE.md#web-page), also installable as an app | the site's address | the browser's local storage, on that device |
-| [Browser extension](USAGE.md#browser-extension) | the site's address, and the product on screen | the extension's local storage |
-| [Phone shortcuts](MOBILE.md) | the address of the shared page | the shortcut |
+| [Browser extension](USAGE.md#browser-extension) | the site's address, and the title and brand of the product on screen | the extension's local storage |
+| [Phone shortcuts](MOBILE.md) | the address of the site whose page is shared | the shortcut |
 | [API](API.md) | what you write | where you put it |
 
 ## See also

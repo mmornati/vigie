@@ -37,7 +37,8 @@ you then decide when the server changes.
 ## Updating
 
 Read the notes of the [release](https://github.com/mmornati/vigie/releases), then pull the sources or
-change the image version, and run the Compose command again. The database is upgraded in place. Cached
+change the image version, and run the Compose command again. The database is upgraded in place, and tokens
+and cache survive in the volume. Cached
 results of the previous version are served until they expire, a day at most; `vigie check -refresh <url>`
 or the extension's **Check again** replaces one at once.
 
@@ -95,8 +96,11 @@ instance) reads those sites for the central server. It opens no port: it calls t
    ```
 
    ```text
-   0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.5.0
+   0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.5.1
    ```
+
+   To keep the settings, put the four variables in a `.env` file next to the compose file instead, readable by
+   you alone (`chmod 600 .env`): the token then stays out of your shell's history.
 
    An executor is `connected` when it asked for work in the last minute, `silent for …` otherwise. A version
    that differs from the server's is flagged. `vigie stats` counts the sites "read by a remote executor".
@@ -120,7 +124,8 @@ What to know before running one at home:
 - It holds no token of the family and no model key. If it is compromised it can return false reports for
   the sites it is asked about; it cannot read the database or run checks. Revoke its token with
   `vigie token revoke <id>`.
-- Run the same version on both sides: a report with a different list of signals is discarded.
+- Run the same version on both sides: a report with a different list of signals is discarded. To update the
+  executor, change `VIGIE_VERSION`, take the compose file of that version, and run `docker compose up -d`.
 
 ## Optional: SMTP probe
 
@@ -173,7 +178,3 @@ vigie eval -llm       # then again with the configured models
 
 It prints the verdicts, the signals the models moved, the time taken and the summaries, and
 exits with an error if any shop no longer gets the verdict and the signals its fixture expects.
-
-## Updating
-
-Rebuild and restart. The database schema is created on start; tokens and cache survive in the volume.

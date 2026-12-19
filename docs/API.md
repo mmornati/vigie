@@ -1,7 +1,7 @@
 # API
 
-One endpoint does the work. It is meant for the family's own clients (browser extension, phone shortcut), not
-for web pages: no CORS header is ever sent.
+One endpoint does the work. It is meant for the family's own clients: the server's web page, the browser
+extension, the phone shortcut, a script. Pages of other sites cannot call it: no CORS header is ever sent.
 
 ## `POST /v1/check`
 
@@ -17,7 +17,7 @@ Content-Type: application/json
   path is not needed and stays private that way.
 - `lang` — `fr` or `en`. Optional; `Accept-Language` is used otherwise.
 - `refresh` — `true` reads the site again instead of answering from the cache, and replaces the cached
-  result. Optional. An answer is cached for a day (an hour when the site could not be analysed), so a client
+  result. Optional. An answer is cached for a day (30 minutes when the site could not be analysed), so a client
   should send it only when a person asks for a new analysis. It counts in the hourly limit like any check.
 - `product` — `{"name": "…", "brand": "…"}`, what the page the person has open says about the article it
   shows: its title and the brand it declares. Optional, both fields optional, 300 bytes each at most (a
@@ -67,6 +67,7 @@ models are still working: check the same site again later to get their additions
 | 413 | `request_too_large` | Body over 4 KB |
 | 415 | `unsupported_media_type` | `Content-Type` is not `application/json` |
 | 429 | `rate_limited` | See `Retry-After` |
+| 500 | `internal_error` | The server failed; nothing more is said |
 | 503 | `busy` | Too many analyses running; see `Retry-After` |
 
 Limits: 30 checks per hour per token; 10 failed authentications per minute per client address, after which
@@ -139,7 +140,11 @@ Last 30 days: 42 answers, 11 of them from the cache.
   no worrying signal   21
   established site     4
   could not analyse    2
+  read by a remote executor: 3
+  not read, refused by the site  2
 Shops remembered as found at high risk: 5.
 ```
+
+The last lines appear when they apply: sites an executor read, and why others could not be read.
 
 `-days N` changes the period (up to 400 days, after which counts are dropped).

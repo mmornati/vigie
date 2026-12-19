@@ -11,7 +11,7 @@ group family "Your family" [color: teal] {
 group server "Your server" [color: blue] {
   node api "Vigie API" [icon: api, sub: "one token per person"]
   node guard "Guarded fetcher" [icon: firewall, sub: "no private addresses"]
-  node signals "13 signals" [icon: logic, sub: "hit, clear or unknown"]
+  node signals "14 signals" [icon: logic, sub: "hit, clear or unknown"]
   node score "Score and verdict" [icon: monitor, sub: "plain code, no model"]
   node cache "Cache" [icon: database, sub: "SQLite, 24 hours"]
 }
@@ -63,7 +63,7 @@ step "Vigie reads the shop, carefully" {
   animate guard <-> mx : "Does the contact mailbox exist?" [parallel: true, desc: "Optional. No message is ever sent."]
 }
 
-step "Thirteen signals, one score" {
+step "Fourteen signals, one score" {
   desc "Each signal is a hit, a clear or an unknown. Unknown is never a silent pass: it lowers coverage, and a shop with low coverage is never green."
   animate guard --> signals : "Evidence" [desc: "Pages, registry answers and prices, all treated as untrusted data"]
   animate signals --> score : "Hits, clears, unknowns" [icon: sheet, desc: "Two strong hits, or a score under forty, means high risk"]

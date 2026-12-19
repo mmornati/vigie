@@ -77,27 +77,28 @@ for SQLite (`modernc.org/sqlite`, pure Go) and the official Anthropic SDK.
 
 ```json
 {
-  "domain": "elisemanon.fr",
+  "domain": "shop.example",
   "verdict": "red",              // green | orange | red | unknown | established
   "score": 15,
-  "coverage": 0.85,              // share of signal weight that could be evaluated
+  "coverage": 85,                // percentage of signal weight that could be evaluated
   "signals": [
     {"id": "S1", "state": "hit", "penalty": 20,
-     "code": "domain_age_lt_6m", "params": {"months": 4}}
+     "code": "domain_age_lt_6m", "params": {"months": 4},
+     "message": "Le nom de domaine a été créé il y a 4 mois."}
   ],
-  "summary": null,               // LLM text, only when enabled
   "checked_at": "2026-12-09T07:01:12Z",
   "cached": false
 }
 ```
 
-- Signals carry a **reason code + parameters**, not prose. Clients localise (FR/EN). This keeps
-  attacker-controlled text out of the UI except as plain-text parameters.
+- The full contract is in [API](API.md).
+- Signals carry a **reason code + parameters**, and a sentence the server builds from its own fixed
+  texts (FR/EN). No text of the analysed site reaches the user.
 - `GET /healthz`: unauthenticated, returns `{"status":"ok"}` only.
 - Plain `net/http` with method-based routing. No generated documentation endpoints, and
   `net/http/pprof` is never registered.
-- No admin HTTP API. Tokens are managed with a CLI inside the container
-  (`vigie token add <label>`, `list`, `revoke`).
+- No admin HTTP API. Tokens are managed with the command line, from the host
+  (`docker exec vigie /vigie token add <name>`, `list`, `revoke`).
 
 ### 2.2 Check pipeline
 
@@ -118,8 +119,8 @@ for SQLite (`modernc.org/sqlite`, pure Go) and the official Anthropic SDK.
 Budgets per check: at most 15 requests to the target site, at most 5 MB downloaded in total,
 at most 1 SMTP probe.
 
-Cache TTLs: full result 24 h (6 h when `coverage < 0.5`); RDAP registration date 30 days;
-company-registry answers 7 days; SMTP probe 7 days.
+Cache: the result is kept 24 h, 30 minutes when the site could not be analysed. The answers of
+registries and mail servers are not cached on their own.
 
 ### 2.3 Remote executors
 
@@ -724,8 +725,8 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
 - Rate limits: 30 checks/hour per token; 10 failed authentications/minute per IP, after which
   only wrong tokens are refused, since addresses are shared; a global
   semaphore of 4 concurrent checks to protect the VPS.
-- Per-target throttle: at most one uncached analysis of a given domain per 10 minutes, so
-  Vigie cannot be used to hammer a shop.
+- Vigie cannot be used to hammer a shop: one analysis of a site at a time, at most 15 requests each,
+  answers cached, and the hourly limit of the token applies to repeated analyses too.
 - Request body limited to 4 KB; URL to 2 048 characters.
 - No CORS headers. The extension calls the API from its background service worker with a host
   permission; web pages must not be able to call it.
@@ -748,13 +749,13 @@ returns a public then a private address, and native Go fuzz tests on the URL nor
   path or query. When the person clicks it on a page that describes a product (schema.org
   `Product`), it also sends that product's title and declared brand, cut to 200 characters,
   for S15. The server keeps from them the names of listed brands only, for the time of the
-  request: they are not stored, cached or logged. Share-sheet clients send the full shared URL because it may be a redirector;
-  the server reduces it to a domain and discards the rest.
+  request: they are not stored, cached or logged. The web page and the phone recipes keep only
+  the site of what was pasted or shared. A full URL sent to the API is reduced to a site by the server.
 - Stored: domain, result, timestamps; digests of the fingerprints of the shops found at high
   risk (3.6), under a digest of their host; a count of answers per day and verdict. Not stored:
   client IP, original URL, which token asked about which domain.
-- Application logs: timestamp, token label, outcome, duration. No domain at INFO level.
-  Traefik access logs see only `POST /v1/check`, and `GET /` with the files of the web page; a
+- Application logs: timestamp, route, status, duration, token id. Never a domain.
+  Traefik access logs see only the API routes, and `GET /` with the files of the web page; a
   personal link's token is in the fragment and reaches no log.
 - RDAP personal data (registrant name, e-mail, phone) is used in memory for S4/S11 and reduced
   to country, organisation and salted hashes before storage. It is never returned to clients.
@@ -863,12 +864,13 @@ Since v0.5 the choice is no longer exclusive: the server stays on the VPS, and a
 | M4 | Extension (Chrome, Firefox), iOS Shortcut, Android share | one-tap check on every family device |
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
 | M6 | Measured calibration on 37 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
+| M7 | Brand goods (S15) through the extension, WHOIS for domains without RDAP, why a site was not read, links to reviews; remote executors (2.3); the web page, installable as an app; security review and hardening | a shop that refuses the server is read by an executor on another network; no request without a valid token gets an answer; no private address is reached; v0.5.1 tagged |
 
-## 8. Repo layout (target)
+## 8. Repo layout
 
 ```
 vigie/
-├── cmd/vigie/               # main.go: `vigie serve`, `vigie token …`, `vigie eval`
+├── cmd/vigie/               # the commands: serve, executor, executors, token, check, eval…
 ├── internal/
 │   ├── server/              # routes, request limits, JSON encoding
 │   ├── auth/                # token hashing, rate limits
@@ -877,21 +879,24 @@ vigie/
 │   ├── scoring/
 │   ├── llm/                 # llm.go (interface), questions.go, schema.go,
 │   │                        # anthropic.go, openai.go, systemone.go
-│   ├── store/               # SQLite: cache, tokens, counters
+│   ├── store/               # SQLite: cache, tokens, counters, state of the executors
+│   ├── executor/            # the queue of the central server, the client of a remote executor
+│   ├── rdap/, whois/, history/, registry/   # domain age, company registers
 │   └── eval/                # fixture runner and recorder behind `vigie eval` and `vigie record`
 ├── data/                    # networks.yml, IANA RDAP bootstrap, Tranco snapshot (embedded with go:embed)
 ├── extension/               # manifest.json, popup, options, background
 ├── web/                     # the page the server serves at "/" (embedded with go:embed)
 ├── shortcuts/               # iOS shortcut export + Android setup guide
 ├── testdata/fixtures/       # invented shops (HTML/JSON) with the result each must get
-├── docs/                    # PLAN.md, SIGNALS.md, SECURITY.md
+├── docs/                    # guides, ARCHITECTURE.md, SAFEGUARDS.md, this plan
 ├── go.mod
 ├── Dockerfile
 ├── docker-compose.yml
+├── docker-compose.executor.yml
 └── README.md
 ```
 
-One binary serves the API and is also the admin CLI, so the image contains nothing else. The
+One binary serves the API, runs as an executor and is also the admin CLI, so the image contains nothing else. The
 Tranco list is kept as a sorted embedded file searched by binary search, not loaded into a
 map, to keep memory low.
 

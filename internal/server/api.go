@@ -195,18 +195,19 @@ func (a *api) handleCheck(w http.ResponseWriter, r *http.Request) {
 	now := a.Now()
 	ip := clientKey(r, a.TrustedProxies)
 
-	// A client that keeps failing authentication is refused outright, valid
-	// token or not, until its window resets.
-	if blocked, retry := a.authFails.Blocked(ip, now); blocked {
-		tooMany(w, retry)
-		return
-	}
+	// The token is verified first. An address that keeps failing gets 429
+	// for its failures only: addresses are shared (a proxy, a mobile
+	// carrier), and a stranger's wrong tokens must not lock out a valid one.
 	token, ok := auth.Bearer(r.Header.Get("Authorization"))
 	var tokenID string
 	if ok {
 		tokenID, ok = a.Verifier.Verify(r.Context(), token)
 	}
 	if !ok {
+		if blocked, retry := a.authFails.Blocked(ip, now); blocked {
+			tooMany(w, retry)
+			return
+		}
 		a.authFails.Hit(ip, now)
 		w.Header().Set("WWW-Authenticate", `Bearer realm="vigie"`)
 		writeError(w, http.StatusUnauthorized, "unauthorized")

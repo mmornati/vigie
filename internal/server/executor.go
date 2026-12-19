@@ -53,16 +53,18 @@ const maxResultBytes = 128 << 10
 func (a *api) executorID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	now := a.Now()
 	ip := clientKey(r, a.TrustedProxies)
-	if blocked, retry := a.authFails.Blocked(ip, now); blocked {
-		tooMany(w, retry)
-		return "", false
-	}
 	token, ok := auth.Bearer(r.Header.Get("Authorization"))
 	var id string
 	if ok {
 		id, ok = a.ExecutorVerifier.VerifyExecutor(r.Context(), token)
 	}
 	if !ok {
+		// As on the check route: only failures are refused, never a valid
+		// token that shares its address with them.
+		if blocked, retry := a.authFails.Blocked(ip, now); blocked {
+			tooMany(w, retry)
+			return "", false
+		}
 		a.authFails.Hit(ip, now)
 		w.Header().Set("WWW-Authenticate", `Bearer realm="vigie"`)
 		writeError(w, http.StatusUnauthorized, "unauthorized")

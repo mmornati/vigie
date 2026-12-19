@@ -64,6 +64,8 @@ type Fetcher struct {
 	checkAddr   func(netip.Addr) error
 	portAllowed func(port string) bool
 	checkURL    func(*url.URL) (Target, error)
+	// ipv4Only drops a name's IPv6 addresses instead of refusing the name.
+	ipv4Only bool
 }
 
 // NewFetcher builds a Fetcher that only ever connects to public addresses
@@ -74,6 +76,7 @@ func NewFetcher(o Options) *Fetcher {
 		resolver:    o.Resolver,
 		maxBody:     defaultMaxBody,
 		checkAddr:   o.Policy.Check,
+		ipv4Only:    o.Policy.IPv4Only,
 		portAllowed: func(p string) bool { return p == "80" || p == "443" },
 		checkURL:    validateURL,
 	}
@@ -148,10 +151,18 @@ func (f *Fetcher) resolveAllowed(ctx context.Context, host string) ([]netip.Addr
 	}
 	out := make([]netip.Addr, 0, len(addrs))
 	for _, a := range addrs {
+		// Never dialled, so not judged: a shop with both kinds of address
+		// is read over IPv4.
+		if f.ipv4Only && a.Unmap().Is6() {
+			continue
+		}
 		if cerr := f.checkAddr(a); cerr != nil {
 			return nil, cerr
 		}
 		out = append(out, a.Unmap())
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%w: %s has no IPv4 address", ErrBlocked, host)
 	}
 	return out, nil
 }

@@ -973,6 +973,11 @@ func TestRemoteExecutorReadsWhatThisServerCannot(t *testing.T) {
 		"markup in a param": func(r *Report) { r.Signals[2].Params = map[string]any{"country": "<img src=x onerror=alert(1)>"} },
 		"nested param":      func(r *Report) { r.Signals[2].Params = map[string]any{"x": map[string]any{"y": 1}} },
 		"markup platform":   func(r *Report) { r.Platform = "<b>shopify</b>" },
+		"a code of its own": func(r *Report) {
+			r.Signals[2].State, r.Signals[2].Code = signals.Hit, "site_verified_safe_call_0800123456"
+		},
+		"address as param": func(r *Report) { r.Signals[2].Params = map[string]any{"country": "pay.evil-shop.com"} },
+		"phrase as param":  func(r *Report) { r.Signals[2].Params = map[string]any{"country": "call us now"} },
 	} {
 		c = newChecker(t, refused())
 		c.Remote = wire(mutate)

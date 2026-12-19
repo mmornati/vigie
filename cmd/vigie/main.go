@@ -138,6 +138,15 @@ func executorCmd() int {
 		log.Error("invalid configuration", "error", err.Error())
 		return 2
 	}
+	// An executor sits inside somebody's network. Two things no list of
+	// private ranges covers are closed here: the network's own public
+	// address (its router, seen from inside) and the global IPv6 addresses
+	// of its devices.
+	if len(cfg.DenyIPs) == 0 {
+		log.Error("VIGIE_DENY_IPS is empty: set it to this network's own public addresses, the executor does not start without it")
+		return 2
+	}
+	cfg.IPv4Only = os.Getenv("VIGIE_EXECUTOR_IPV6") != "on"
 	c, err := newChecker(cfg, nil)
 	if err != nil {
 		log.Error("cannot build the checker", "error", err.Error())
@@ -153,10 +162,7 @@ func executorCmd() int {
 	client.Version = version
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs))
-	if len(cfg.DenyIPs) == 0 {
-		log.Warn("VIGIE_DENY_IPS is empty: set it to this network's own public addresses")
-	}
+	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs), "ipv4_only", cfg.IPv4Only)
 	client.Run(ctx)
 	return 0
 }
@@ -381,7 +387,7 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 		return nil, err
 	}
 	f := netguard.NewFetcher(netguard.Options{
-		Policy:    netguard.Policy{Extra: cfg.DenyIPs},
+		Policy:    netguard.Policy{Extra: cfg.DenyIPs, IPv4Only: cfg.IPv4Only},
 		UserAgent: "Vigie/" + version + " (+https://github.com/mmornati/vigie)",
 	})
 	c := check.NewChecker(f, rc, cfg.CheckDeadline)

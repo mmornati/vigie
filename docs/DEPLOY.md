@@ -65,7 +65,7 @@ instance) reads those sites for the central server. It opens no port: it calls t
 2. On the other machine, with `docker-compose.executor.yml` from this repository:
 
    ```bash
-   VIGIE_VERSION=0.5.0 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7" docker compose -f docker-compose.executor.yml up -d
+   VIGIE_VERSION=0.5.0 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7,2001:db8:1234:5600::/56" docker compose -f docker-compose.executor.yml up -d
    ```
 
 3. On the central server, `vigie executors` shows whether it is there:
@@ -84,8 +84,18 @@ instance) reads those sites for the central server. It opens no port: it calls t
 What to know before running one at home:
 
 - The executor reads addresses chosen by other people from inside your network. Private and local addresses
-  are always refused, after redirects and DNS changes too. Give the container a network of its own (the
-  compose file does) and, if your router allows it, no route to the rest of the LAN.
+  are always refused, after redirects and DNS changes too, and only ports 80 and 443 are used.
+- Three things no list of private ranges covers are closed by its configuration:
+  - **Your own public address.** From inside, it is the router. `VIGIE_DENY_IPS` must hold your public IPv4
+    address and your IPv6 prefix; the executor does not start without it. If your address changes (most home
+    lines), update it and restart, or the protection lapses for the new address.
+  - **IPv6.** The devices of a home have global IPv6 addresses. The executor reads over IPv4 only unless
+    `VIGIE_EXECUTOR_IPV6=on`.
+  - **Local names.** The container uses public resolvers (`VIGIE_DNS_1`, `VIGIE_DNS_2`), not the router's, so
+    the names of your network are never resolved.
+- For a second barrier that does not depend on Vigie, drop on the host what leaves the executor's bridge
+  for private ranges, for instance:
+  `iptables -I DOCKER-USER -i <bridge> -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10 -j DROP`.
 - The shops it reads see your home address, as they would if you visited them.
 - It holds no token of the family and no model key. If it is compromised it can return false reports for
   the sites it is asked about; it cannot read the database or run checks. Revoke its token with

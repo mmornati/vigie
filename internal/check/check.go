@@ -255,7 +255,7 @@ func unreadReason(home *netguard.Response, err error) string {
 var (
 	reRemoteCode     = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 	reRemotePlatform = regexp.MustCompile(`^[a-z0-9_-]{0,24}$`)
-	reRemoteParam    = regexp.MustCompile(`^[\p{L}\p{N} &'._-]{1,64}$`)
+	reRemoteParam    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,24}$`)
 )
 
 // adopt copies into rep what a remote executor read, when the answer is
@@ -271,7 +271,9 @@ func adopt(rep, remote *Report) bool {
 	out := make([]signals.Result, len(rep.Signals))
 	for i, local := range rep.Signals {
 		r := remote.Signals[i]
-		if r.ID != local.ID || !reRemoteCode.MatchString(r.Code) || r.Penalty < 0 || r.Penalty > local.Weight {
+		// A code this server has no sentence for would be shown as written:
+		// an executor does not get to write to the people who ask.
+		if r.ID != local.ID || !reRemoteCode.MatchString(r.Code) || !i18n.Has(r.Code) || r.Penalty < 0 || r.Penalty > local.Weight {
 			return false
 		}
 		switch r.State {
@@ -313,7 +315,9 @@ func remoteParams(in map[string]any) (map[string]any, bool) {
 		case float64, bool, int:
 			return true
 		case string:
-			return reRemoteParam.MatchString(x)
+			// A short token (a country, a platform) or a brand this
+			// server knows: nothing that reads as an address or a phrase.
+			return reRemoteParam.MatchString(x) || brands.Listed(x)
 		}
 		return false
 	}

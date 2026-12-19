@@ -48,6 +48,8 @@ commands for whoever runs the server:
 | Command | What it does |
 |---|---|
 | `vigie token add <name>`, `list`, `revoke <id>` | personal tokens ([API](API.md#tokens)) |
+| `vigie token executor <name>` | token of a remote executor ([deployment](DEPLOY.md#optional-a-remote-executor)) |
+| `vigie executor` | run as a remote executor: reads sites for a central server, listens on no port |
 | `vigie stats` | how many answers were given, by verdict ([API](API.md#usage-figures)) |
 | `vigie fingerprint <url>` | what could tie a shop to others, as an entry for [your list](NETWORKS.md) |
 | `vigie record -out <dir> <url>` | saves what a check read, as a fixture to reproduce a wrong verdict |

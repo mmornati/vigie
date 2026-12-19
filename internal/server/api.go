@@ -18,6 +18,7 @@ import (
 
 	"github.com/mmornati/vigie/internal/auth"
 	"github.com/mmornati/vigie/internal/check"
+	"github.com/mmornati/vigie/internal/executor"
 	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/ratelimit"
@@ -52,6 +53,10 @@ type API struct {
 	// Counter, when set, counts answers per day and verdict. It is never
 	// told a site, a token or an address.
 	Counter Counter
+	// Executors and ExecutorVerifier, when both set, open the two routes a
+	// remote executor uses to take work and return it.
+	Executors        *executor.Hub
+	ExecutorVerifier ExecutorVerifier
 }
 
 // Counter adds one to a named count of a day ("2006-01-02").
@@ -144,6 +149,8 @@ type checkResponse struct {
 	// sentence in the requested language. Absent when it was read.
 	Unread string `json:"unread,omitempty"`
 	Notice string `json:"notice,omitempty"`
+	// Remote is true when a remote executor read the site.
+	Remote bool `json:"remote,omitempty"`
 	// Links lead to what other people say about the site. Vigie does not
 	// read those pages: the person opens them.
 	Links     []linkView   `json:"links,omitempty"`
@@ -289,6 +296,8 @@ func (a *api) count(ctx context.Context, now time.Time, rep *check.Report) {
 	_ = a.Counter.Count(ctx, day, "verdict."+string(rep.Verdict))
 	if rep.Cached {
 		_ = a.Counter.Count(ctx, day, "cached")
+	} else if rep.Remote {
+		_ = a.Counter.Count(ctx, day, "remote")
 	} else if rep.Unread != "" {
 		// Why sites could not be read, without naming them.
 		_ = a.Counter.Count(ctx, day, "unread."+rep.Unread)
@@ -301,6 +310,7 @@ func view(rep *check.Report, lang string) checkResponse {
 		Score: rep.Score, Coverage: rep.Coverage, Reachable: rep.Reachable, Cached: rep.Cached, CheckedAt: rep.CheckedAt, Model: rep.Model,
 		Signals: make([]signalView, 0, len(rep.Signals)),
 		Links:   reviewLinks(rep.Domain, lang),
+		Remote:  rep.Remote,
 	}
 	if rep.Unread != "" {
 		out.Unread, out.Notice = rep.Unread, i18n.Message(lang, "unread_"+rep.Unread, nil)

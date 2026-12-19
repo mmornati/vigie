@@ -47,8 +47,31 @@ type Store interface {
 	TouchToken(ctx context.Context, id, day string) error
 }
 
+// Executor tokens authenticate a remote executor to the central server. They
+// have their own prefix and their record's name starts with executorMark, a
+// string no person's token name can contain: a person's token never passes
+// for an executor's and an executor's never runs a check.
+const (
+	executorPrefix = "vx_"
+	executorMark   = "executor:"
+)
+
+var reExecutorToken = regexp.MustCompile(`^vx_([0-9a-f]{8})_([A-Za-z0-9_-]{43})$`)
+
+// IsExecutor reports whether a record belongs to an executor.
+func (r Record) IsExecutor() bool { return strings.HasPrefix(r.Name, executorMark) }
+
 // Generate creates a new token. The plaintext is shown once and never stored.
 func Generate(name string) (plaintext string, rec Record, err error) {
+	return generate(name, prefix, "")
+}
+
+// GenerateExecutor creates the token of a remote executor.
+func GenerateExecutor(name string) (plaintext string, rec Record, err error) {
+	return generate(name, executorPrefix, executorMark)
+}
+
+func generate(name, prefix, mark string) (plaintext string, rec Record, err error) {
 	name = strings.TrimSpace(name)
 	if !reName.MatchString(name) {
 		return "", Record{}, ErrInvalidName
@@ -61,7 +84,7 @@ func Generate(name string) (plaintext string, rec Record, err error) {
 	if _, err := rand.Read(secret); err != nil {
 		return "", Record{}, err
 	}
-	rec = Record{ID: hex.EncodeToString(id), Name: name, Created: time.Now().UTC()}
+	rec = Record{ID: hex.EncodeToString(id), Name: mark + name, Created: time.Now().UTC()}
 	plaintext = prefix + rec.ID + "_" + base64.RawURLEncoding.EncodeToString(secret)
 	rec.Hash = hash(plaintext)
 	return plaintext, rec, nil
@@ -86,7 +109,16 @@ type Verifier struct {
 // Verify returns the token id when plaintext is a valid, non-revoked token.
 // Every failure looks the same to the caller.
 func (v *Verifier) Verify(ctx context.Context, plaintext string) (id string, ok bool) {
-	m := reToken.FindStringSubmatch(plaintext)
+	return v.verify(ctx, plaintext, reToken, false)
+}
+
+// VerifyExecutor is Verify for the token of a remote executor.
+func (v *Verifier) VerifyExecutor(ctx context.Context, plaintext string) (id string, ok bool) {
+	return v.verify(ctx, plaintext, reExecutorToken, true)
+}
+
+func (v *Verifier) verify(ctx context.Context, plaintext string, shape *regexp.Regexp, executor bool) (id string, ok bool) {
+	m := shape.FindStringSubmatch(plaintext)
 	if m == nil {
 		return "", false
 	}
@@ -96,7 +128,7 @@ func (v *Verifier) Verify(ctx context.Context, plaintext string) (id string, ok 
 		want = rec.Hash
 	}
 	match := subtle.ConstantTimeCompare(hash(plaintext), want) == 1
-	if err != nil || !found || !match || rec.Revoked {
+	if err != nil || !found || !match || rec.Revoked || rec.IsExecutor() != executor {
 		return "", false
 	}
 	now := time.Now

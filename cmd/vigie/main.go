@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/mmornati/vigie/internal/auth"
 	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/config"
+	"github.com/mmornati/vigie/internal/executor"
 	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/llm"
 	"github.com/mmornati/vigie/internal/mailcheck"
@@ -58,13 +60,15 @@ func run(args []string) int {
 		return statsCmd(args[1:])
 	case "token":
 		return tokenCmd(args[1:])
+	case "executor":
+		return executorCmd()
 	case "healthcheck":
 		return healthcheck()
 	case "version":
 		fmt.Println(version)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|check [-json] [-refresh] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|stats [-days N]|token add|list|revoke|healthcheck|version]\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: vigie [serve|executor|check [-json] [-refresh] [-lang fr|en] <url>|eval [-llm]|record -out <dir> <url>|fingerprint <url>|stats [-days N]|token add|executor|list|revoke|healthcheck|version]\n", cmd)
 		return 2
 	}
 }
@@ -93,7 +97,13 @@ func serve() int {
 		log.Error("cannot build the checker", "error", err.Error())
 		return 1
 	}
-	api := &server.API{Checker: c, Verifier: &auth.Verifier{Store: st}, TrustedProxies: cfg.TrustedProxies, Counter: st}
+	// Remote executors, if any were given a token, take the sites this
+	// server cannot read. Without one the hub answers at once that nobody
+	// is there.
+	hub := executor.NewHub()
+	c.Remote = hub.Do
+	verifier := &auth.Verifier{Store: st}
+	api := &server.API{Checker: c, Verifier: verifier, TrustedProxies: cfg.TrustedProxies, Counter: st, Executors: hub, ExecutorVerifier: verifier}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -112,10 +122,44 @@ func serve() int {
 	return 0
 }
 
+// executorCmd runs a remote executor: it asks the central server named by
+// VIGIE_CENTRAL_URL for sites to read, with the token in
+// VIGIE_EXECUTOR_TOKEN, reads them with its own guarded fetcher and sends
+// the reports back. It listens on no port, keeps no database and calls no
+// model.
+func executorCmd() int {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	cfg, err := config.FromEnv()
+	if err != nil {
+		log.Error("invalid configuration", "error", err.Error())
+		return 2
+	}
+	c, err := newChecker(cfg, nil)
+	if err != nil {
+		log.Error("cannot build the checker", "error", err.Error())
+		return 1
+	}
+	// The keys of the models stay on the central server.
+	c.Decider, c.Extractor, c.Summariser, c.Remote = nil, nil, nil, nil
+	client, err := executor.NewClient(os.Getenv("VIGIE_CENTRAL_URL"), strings.TrimSpace(os.Getenv("VIGIE_EXECUTOR_TOKEN")), c.Check, log)
+	if err != nil {
+		log.Error("invalid configuration", "error", err.Error())
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs))
+	if len(cfg.DenyIPs) == 0 {
+		log.Warn("VIGIE_DENY_IPS is empty: set it to this network's own public addresses")
+	}
+	client.Run(ctx)
+	return 0
+}
+
 // tokenCmd manages the per-person API tokens. It is the only way to create
 // one: there is no HTTP endpoint for it.
 func tokenCmd(args []string) int {
-	const usage = "usage: vigie token add <name> | list | revoke <id>"
+	const usage = "usage: vigie token add <name> | executor <name> | list | revoke <id>"
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
@@ -144,6 +188,19 @@ func tokenCmd(args []string) int {
 			return 1
 		}
 		fmt.Fprintf(os.Stderr, "Token %s created for %q. It is shown once and cannot be recovered:\n", rec.ID, rec.Name)
+		fmt.Println(plain)
+		return 0
+	case args[0] == "executor" && len(args) == 2:
+		plain, rec, err := auth.GenerateExecutor(args[1])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
+		if err := st.AddToken(ctx, rec); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "Executor token %s created for %q. It runs no check: it only lets that executor take work. Shown once:\n", rec.ID, args[1])
 		fmt.Println(plain)
 		return 0
 	case args[0] == "list" && len(args) == 1:

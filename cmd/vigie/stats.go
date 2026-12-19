@@ -61,6 +61,9 @@ func printStats(w io.Writer, days int, totals map[string]int, remembered int) {
 			fmt.Fprintf(w, "  %-20s %d\n", v.label, n)
 		}
 	}
+	if n := totals["remote"]; n > 0 {
+		fmt.Fprintf(w, "  read by a remote executor: %d\n", n)
+	}
 	// Why sites could not be read: tells a server whose address shops
 	// refuse from one whose network is at fault.
 	for _, r := range []struct{ name, label string }{

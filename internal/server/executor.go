@@ -1,0 +1,92 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/mmornati/vigie/internal/auth"
+	"github.com/mmornati/vigie/internal/executor"
+)
+
+// ExecutorVerifier authenticates remote executors. Their tokens are not the
+// family's: neither kind is accepted for the other.
+type ExecutorVerifier interface {
+	VerifyExecutor(ctx context.Context, plaintext string) (id string, ok bool)
+}
+
+// maxResultBytes caps a report sent back by an executor.
+const maxResultBytes = 128 << 10
+
+// executorID authenticates an executor, counting failures like the check
+// endpoint does. It answers the request itself when it returns false.
+func (a *api) executorID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	now := a.Now()
+	ip := clientKey(r, a.TrustedProxies)
+	if blocked, retry := a.authFails.Blocked(ip, now); blocked {
+		tooMany(w, retry)
+		return "", false
+	}
+	token, ok := auth.Bearer(r.Header.Get("Authorization"))
+	var id string
+	if ok {
+		id, ok = a.ExecutorVerifier.VerifyExecutor(r.Context(), token)
+	}
+	if !ok {
+		a.authFails.Hit(ip, now)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="vigie"`)
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return "", false
+	}
+	setTokenID(r, id)
+	return id, true
+}
+
+// handleExecutorPoll is POST /v1/executor/poll: an executor asks for work
+// and is answered with one job, or with 204 after executor.PollWait.
+func (a *api) handleExecutorPoll(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.executorID(w, r)
+	if !ok {
+		return
+	}
+	// The body is read to its end so that the server notices an executor
+	// that goes away while its poll is held open.
+	_, _ = io.Copy(io.Discard, r.Body)
+	job, ok := a.Executors.Next(r.Context(), id)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
+// handleExecutorResult is POST /v1/executor/result: the report of a job, or
+// its failure. An answer to a job this executor was not given is refused.
+func (a *api) handleExecutorResult(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.executorID(w, r)
+	if !ok {
+		return
+	}
+	var res executor.Result
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(&res); err != nil || res.ID == "" {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if !a.Executors.Finish(id, res.ID, res.Report) {
+		writeError(w, http.StatusNotFound, "unknown_job")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

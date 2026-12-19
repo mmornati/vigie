@@ -900,3 +900,100 @@ func TestWhyASiteCouldNotBeRead(t *testing.T) {
 		t.Errorf("a site that was read: unread=%q err=%v", rep.Unread, err)
 	}
 }
+
+// A site this server cannot read is handed to a remote executor; what comes
+// back is believed about the site and about nothing else.
+func TestRemoteExecutorReadsWhatThisServerCannot(t *testing.T) {
+	refused := func() *fakeWeb {
+		return &fakeWeb{routes: map[string]route{
+			"https://boutique-fixture.fr/":                   {status: 403},
+			"https://rdap.nic.fr/domain/boutique-fixture.fr": {file: fx + "rdap.json", status: 200},
+		}}
+	}
+	// What an executor on another network reads: the same shop, reachable.
+	far, err := newChecker(t, shellNL()).Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil || !far.Reachable {
+		t.Fatal(err)
+	}
+	wire := func(mutate func(*Report)) func(context.Context, string) (*Report, error) {
+		return func(context.Context, string) (*Report, error) {
+			raw, _ := json.Marshal(far)
+			var rep Report
+			_ = json.Unmarshal(raw, &rep)
+			if mutate != nil {
+				mutate(&rep)
+			}
+			return &rep, nil
+		}
+	}
+
+	c := newChecker(t, refused())
+	c.Remote = wire(nil)
+	rep, err := c.Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Reachable || !rep.Remote || rep.Unread != "" || rep.Verdict != far.Verdict || rep.Score != far.Score || rep.Coverage != far.Coverage {
+		t.Errorf("adopted report: %+v, want the verdict %s %d of the remote read", rep, far.Verdict, far.Score)
+	}
+
+	// Without an executor, or with one that fails, the local answer stands.
+	c = newChecker(t, refused())
+	c.Remote = func(context.Context, string) (*Report, error) { return nil, errors.New("none connected") }
+	if rep, _ = c.Check(context.Background(), "https://boutique-fixture.fr/"); rep.Reachable || rep.Remote || rep.Unread != UnreadRefused {
+		t.Errorf("failed executor: %+v", rep)
+	}
+
+	// A page the site says it does not have is not worth a second opinion.
+	c = newChecker(t, &fakeWeb{routes: map[string]route{}})
+	c.Remote = func(context.Context, string) (*Report, error) {
+		t.Error("the executor was asked about a missing page")
+		return nil, errors.New("x")
+	}
+	_, _ = c.Check(context.Background(), "https://boutique-fixture.fr/")
+
+	// A site that was read here is never sent away.
+	c = newChecker(t, shellNL())
+	c.Remote = func(context.Context, string) (*Report, error) {
+		t.Error("the executor was asked about a site read locally")
+		return nil, errors.New("x")
+	}
+	_, _ = c.Check(context.Background(), "https://boutique-fixture.fr/")
+
+	for name, mutate := range map[string]func(*Report){
+		"another domain":    func(r *Report) { r.Domain = "evil-fixture.com" },
+		"not read either":   func(r *Report) { r.Reachable = false },
+		"a signal missing":  func(r *Report) { r.Signals = r.Signals[1:] },
+		"signals reordered": func(r *Report) { r.Signals[0], r.Signals[1] = r.Signals[1], r.Signals[0] },
+		"unknown state":     func(r *Report) { r.Signals[2].State = "safe" },
+		"markup as a code":  func(r *Report) { r.Signals[2].Code = "<script>alert(1)</script>" },
+		"penalty too large": func(r *Report) { r.Signals[2].State, r.Signals[2].Penalty = signals.Hit, 999 },
+		"negative penalty":  func(r *Report) { r.Signals[2].Penalty = -50 },
+		"penalty on clear":  func(r *Report) { r.Signals[5].State, r.Signals[5].Penalty = signals.Clear, 5 },
+		"markup in a param": func(r *Report) { r.Signals[2].Params = map[string]any{"country": "<img src=x onerror=alert(1)>"} },
+		"nested param":      func(r *Report) { r.Signals[2].Params = map[string]any{"x": map[string]any{"y": 1}} },
+		"markup platform":   func(r *Report) { r.Platform = "<b>shopify</b>" },
+	} {
+		c = newChecker(t, refused())
+		c.Remote = wire(mutate)
+		rep, err = c.Check(context.Background(), "https://boutique-fixture.fr/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Reachable || rep.Remote {
+			t.Errorf("%s: the remote report was adopted", name)
+		}
+	}
+
+	// The verdict is computed here: one sent by the executor is ignored, and
+	// so is its word on the age of the domain, which was read here.
+	c = newChecker(t, refused())
+	c.Remote = wire(func(r *Report) {
+		r.Verdict, r.Score, r.Established = "green", 100, true
+		r.Signals[0] = signals.Result{ID: "S1", State: signals.Clear, Code: "domain_age_ok"}
+	})
+	rep, _ = c.Check(context.Background(), "https://boutique-fixture.fr/")
+	if rep.Verdict != far.Verdict || rep.Score != far.Score || byID(rep)["S1"].State != signals.Hit {
+		t.Errorf("verdict taken from the executor: %s %d, S1 %+v", rep.Verdict, rep.Score, byID(rep)["S1"])
+	}
+}

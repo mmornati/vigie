@@ -1,0 +1,34 @@
+# A remote executor (plan 2.3, docs/DEPLOY.md): reads, from this network, the
+# sites the central Vigie server cannot read from its own. It opens no port,
+# keeps no data and holds no model key: it only calls the central server.
+services:
+  vigie-executor:
+    image: ghcr.io/mmornati/vigie:${VIGIE_VERSION:?set VIGIE_VERSION to the version of the central server}
+    command: ["executor"]
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    # Nothing listens: the image's HTTP health check does not apply.
+    healthcheck:
+      disable: true
+    environment:
+      VIGIE_CENTRAL_URL: "${VIGIE_CENTRAL_URL:?set VIGIE_CENTRAL_URL, e.g. https://vigie.example}"
+      # Created on the central server with `vigie token executor <name>`.
+      VIGIE_EXECUTOR_TOKEN: "${VIGIE_EXECUTOR_TOKEN:?set VIGIE_EXECUTOR_TOKEN}"
+      # This network's own public addresses: never fetched from. Private and
+      # local ranges are always refused, with or without this list.
+      VIGIE_DENY_IPS: "${VIGIE_DENY_IPS:?set VIGIE_DENY_IPS to this network's public IPv4 and IPv6}"
+      VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
+      VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
+      VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"
+    networks: [executor]
+
+networks:
+  # A network of its own: the executor shares none with other containers.
+  executor:
+    driver: bridge

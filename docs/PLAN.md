@@ -120,6 +120,39 @@ at most 1 SMTP probe.
 Cache TTLs: full result 24 h (6 h when `coverage < 0.5`); RDAP registration date 30 days;
 company-registry answers 7 days; SMTP probe 7 days.
 
+### 2.3 Remote executors
+
+A shop may refuse the address of the hosting provider the server runs on, and answer a home
+connection. The reading of a site can therefore be handed to another Vigie, the **executor**,
+on another network. The central server keeps everything else.
+
+| | Central server | Executor |
+|---|---|---|
+| Role | API, tokens, cache, memory, scoring, limits, model keys | reads a site, returns the report |
+| Keeps | the database | nothing |
+| Listens | on its HTTP port | on no port |
+
+- **The executor calls the central server**, never the reverse: `POST /v1/executor/poll` is
+  held open up to 25 s and answers with one job or `204`; `POST /v1/executor/result` returns
+  the report. Nothing has to be opened on the executor's network.
+- **One order exists**: "check this address". The executor returns a report (states, reason
+  codes, numbers), never page content: it cannot be used as a relay.
+- **Fallback only.** The central server reads every site itself first. It asks an executor
+  only when it could not read the site (`refused`, `timeout`, `no_connection`,
+  `server_error`, `not_a_page`), never for a page the site says it does not have, and only if
+  an executor polled in the last 50 s. With no executor nothing changes.
+- **Neither side trusts the other.** The executor validates each address with its own guarded
+  fetcher and address policy, and reads at most 120 sites an hour whatever it is asked. The
+  central server takes a remote report as a claim: same domain, same signals in the same
+  order, known states, penalties within this server's weights, plain parameters; anything
+  else discards it. The verdict is computed centrally; the age of the domain stays the one
+  the central server read from the registry.
+- **Authentication**: TLS to the central server (https is required, redirects are not
+  followed) and an executor token (`vx_…`, created with `vigie token executor <name>`,
+  revocable). An executor token runs no check and a person's token takes no work.
+- **Limits of the first version**: the model layer and the network memory (S11) apply to
+  sites read by the central server only; a remotely read report says so (`remote: true`).
+
 ## 3. Signals and scoring
 
 ### 3.1 Signal states

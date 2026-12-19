@@ -4,6 +4,7 @@ title "Vigie: what happens when someone checks a shop"
 // One check, from the family member's click to the verdict.
 
 group family "Your family" [color: teal] {
+  node page "Web page" [icon: browser, sub: "any device, installable"]
   node ext "Browser extension" [icon: browser, sub: "Chrome, Firefox"]
   node phone "Phone" [icon: mobile, sub: "Share sheet shortcut"]
 }
@@ -23,13 +24,18 @@ group internet "Public internet" [color: gray] {
   node mx "Shop mail server" [icon: mail, sub: "does the mailbox exist?"]
 }
 
+group home "Optional, at home" [color: orange] {
+  node exec "Remote executor" [icon: server, sub: "a home server, no open port"]
+}
+
 group models "Optional models" [color: purple] {
   node decide "Decision model" [icon: ai, sub: "yes or no, with a probability"]
   node write "Generative model" [icon: chat, sub: "legal name, short summary"]
 }
 
-ext --> api : "HTTPS"
-phone --> api : "HTTPS"
+page <-> api : "HTTPS"
+ext <-> api : "HTTPS"
+phone <-> api : "HTTPS"
 api --> cache : "Lookup"
 api --> guard : "Fetch"
 guard --> shop : "Pages"
@@ -37,6 +43,8 @@ guard --> rdap : "RDAP"
 guard --> registers : "Registers"
 guard --> mx : "SMTP"
 guard --> signals : "Evidence"
+exec --> api : "Asks for work"
+exec --> shop : "Pages"
 signals --> score : "Results"
 signals --> decide : "Questions"
 signals --> write : "Extraction"
@@ -44,13 +52,14 @@ score --> write : "Summary"
 score --> api : "Verdict"
 
 step "Someone is about to pay" {
-  desc "A family member opens the extension or shares the page from their phone. Only the address of the site is sent, with their personal token."
-  animate ext --> api : "POST /v1/check" [icon: key, desc: "The site address and a personal token. Never the page content."] {
+  desc "A family member opens the extension, shares the page from their phone, or pastes the address in the web page. The address of the site is sent, with their personal token; the extension adds the title and brand of the product."
+  animate ext --> api : "POST /v1/check" [icon: key, desc: "The site address, the title and brand of the product, and a personal token. Nothing else of the page."] {
     code json "Request" ```
       {"url": "https://boutique-fixture.fr/", "lang": "en"}
     ```
   }
   animate phone --> api : "POST /v1/check" [icon: key, parallel: true, desc: "Same call from the phone share sheet"]
+  animate page --> api : "POST /v1/check" [icon: key, parallel: true, desc: "Same call from the server's own page"]
   animate api <-> cache : "Already checked today?" [desc: "A recent result is served without touching the shop"]
 }
 
@@ -61,6 +70,14 @@ step "Vigie reads the shop, carefully" {
   animate guard <-> rdap : "When was the domain registered?" [parallel: true, desc: "A domain a few months old is a strong signal"]
   animate guard <-> registers : "Does this company exist?" [desc: "Only the registration number leaves the server"]
   animate guard <-> mx : "Does the contact mailbox exist?" [parallel: true, desc: "Optional. No message is ever sent."]
+}
+
+step "Optional: a reader on another network" {
+  desc "Some shops refuse the addresses of hosting providers. An executor at home can read them instead. It calls the server, never the reverse, and it cannot reach the devices around it."
+  state home [color: orange]
+  animate exec --> api : "Any work for me?" [color: orange, icon: key, desc: "An outgoing connection, with a token of its own kind. No port is opened."]
+  animate exec <-> shop : "The same public pages" [color: orange, desc: "Same guard, same limits, another address"]
+  animate exec --> api : "States, codes and numbers" [color: orange, desc: "Never page content. The server checks each field and scores it itself."]
 }
 
 step "Fourteen signals, one score" {
@@ -85,4 +102,5 @@ step "The verdict comes back" {
   animate api --> cache : "Keep for 24 hours" [desc: "Thirty minutes when the shop could not be read"]
   animate api --> ext : "High risk, with the reasons" [color: red, desc: "Shown as plain text in the popup"]
   animate api --> phone : "High risk, with the reasons" [color: red, parallel: true, desc: "Shown as a notification on the phone"]
+  animate api --> page : "High risk, with the reasons" [color: red, parallel: true, desc: "Shown in the page"]
 }

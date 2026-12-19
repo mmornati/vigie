@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -239,6 +241,18 @@ func (c *Checker) Check(ctx context.Context, rawURL string) (*Report, error) {
 		host = final
 		if rep := c.cached(ctx, host, ev.Now); rep != nil && !fresh {
 			return rep, nil
+		}
+	}
+	// A shop may refuse the page it was asked for (product pages are often
+	// rate-limited or kept from automated clients) and still serve its home
+	// page: the shop is what is assessed, so the check starts from there.
+	if !bare && (herr != nil || home.Status != http.StatusOK) {
+		root := &url.URL{Scheme: target.URL.Scheme, Host: target.URL.Host, Path: "/"}
+		if herr == nil && home.URL != nil {
+			root.Scheme, root.Host = home.URL.Scheme, home.URL.Host
+		}
+		if r, rerr := sess.Get(ctx, root.String(), "text/html"); rerr == nil && r.Status == http.StatusOK {
+			home, herr = r, nil
 		}
 	}
 

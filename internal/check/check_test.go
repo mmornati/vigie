@@ -729,3 +729,66 @@ func TestRefreshReadsTheSiteAgainAndReplacesTheCache(t *testing.T) {
 		t.Errorf("next: cached=%v, checked at %v, want %v", next.Cached, next.CheckedAt, again.CheckedAt)
 	}
 }
+
+// A product page that is refused must not hide a shop whose home page
+// answers: the check starts again from the home page.
+func TestRefusedProductPageFallsBackToTheHomePage(t *testing.T) {
+	web := shellNL()
+	web.routes["https://boutique-fixture.fr/products/sac"] = route{status: 429}
+	want, err := newChecker(t, shellNL()).Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"https://boutique-fixture.fr/products/sac", "https://boutique-fixture.fr/products/gone"} {
+		rep, err := newChecker(t, web).Check(context.Background(), u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !rep.Reachable || rep.Verdict != want.Verdict || rep.Score != want.Score || rep.Coverage != want.Coverage {
+			t.Errorf("%s: reachable=%v %s %d (%d %%), want %s %d (%d %%)", u, rep.Reachable, rep.Verdict, rep.Score, rep.Coverage, want.Verdict, want.Score, want.Coverage)
+		}
+	}
+}
+
+// A Shopify shop whose standard policy addresses all answer "not found"
+// publishes no legal notice and no returns policy: that is a finding. The
+// same shop refusing those addresses stays unknown.
+func TestPagesTheSiteSaysItDoesNotHave(t *testing.T) {
+	bare := func() *fakeWeb {
+		web := shellNL()
+		home := web.routes["https://boutique-fixture.fr/"]
+		rdap := web.routes["https://rdap.nic.fr/domain/boutique-fixture.fr"]
+		home.file = "../../testdata/fixtures/home-page-only/home.html"
+		return &fakeWeb{routes: map[string]route{
+			"https://boutique-fixture.fr/":                   home,
+			"https://rdap.nic.fr/domain/boutique-fixture.fr": rdap,
+		}}
+	}
+	rep, err := newChecker(t, bare()).Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byID(rep)
+	if s := got["S13"]; s.State != signals.Hit || s.Code != "no_legal_notice" {
+		t.Errorf("S13 = %+v", s)
+	}
+	if s := got["S8"]; s.State != signals.Hit || s.Code != "returns_policy_absent" {
+		t.Errorf("S8 = %+v", s)
+	}
+
+	blocked := bare()
+	for _, p := range []string{"/policies/legal-notice", "/policies/terms-of-service", "/policies/refund-policy", "/policies/shipping-policy", "/pages/contact"} {
+		blocked.routes["https://boutique-fixture.fr"+p] = route{status: 429}
+	}
+	rep, err = newChecker(t, blocked).Check(context.Background(), "https://boutique-fixture.fr/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = byID(rep)
+	if s := got["S13"]; s.State != signals.Unknown || s.Code != "site_pages_not_found" {
+		t.Errorf("S13 on a shop that refuses its pages = %+v", s)
+	}
+	if s := got["S8"]; s.State != signals.Unknown {
+		t.Errorf("S8 on a shop that refuses its pages = %+v", s)
+	}
+}

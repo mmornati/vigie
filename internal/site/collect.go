@@ -60,6 +60,10 @@ type Snapshot struct {
 	// ("meta:<pixel id>", "tiktok:<pixel id>", "googleads:AW-<id>"). Shops
 	// run by one operator often share them.
 	Trackers []string
+	// Absent holds the kinds of page the site itself said it does not have:
+	// the address the page would be at answered 404 or 410. It tells a shop
+	// without a legal notice from a shop that could not be browsed.
+	Absent map[Kind]bool
 }
 
 var (
@@ -199,6 +203,14 @@ func Collect(ctx context.Context, get Getter, domain string, home *netguard.Resp
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			resp, err := get(ctx, u, "text/html")
+			if err == nil && (resp.Status == 404 || resp.Status == 410) {
+				mu.Lock()
+				if snap.Absent == nil {
+					snap.Absent = map[Kind]bool{}
+				}
+				snap.Absent[kind] = true
+				mu.Unlock()
+			}
 			if err != nil || resp.Status != 200 {
 				return
 			}

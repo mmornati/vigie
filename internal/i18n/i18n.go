@@ -79,6 +79,7 @@ var messages = map[string]pair{
 	"returns_impractical":     {"Les conditions de retour rendent un remboursement difficile ({reasons}).", "The return conditions make a refund difficult ({reasons})."},
 	"returns_policy_ok":       {"Les conditions de retour paraissent normales.", "The return conditions look normal."},
 	"no_returns_policy_found": {"Aucune politique de retour n'a été trouvée.", "No returns policy was found."},
+	"returns_policy_absent":   {"La boutique ne publie ni politique de retour ni conditions de vente.", "The shop publishes neither a returns policy nor terms of sale."},
 	"language_not_supported":  {"Cette page est dans une langue que Vigie ne sait pas encore analyser.", "This page is in a language Vigie cannot analyse yet."},
 	// S9
 	"ships_from_asia":          {"Les articles sont expédiés depuis l'Asie.", "Items are shipped from Asia."},

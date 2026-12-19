@@ -210,6 +210,11 @@ func Returns(ev Evidence) Result {
 	}
 	text := ev.Snapshot.AllText(site.Returns, site.Terms, site.Contact)
 	if ev.Snapshot.Text(site.Returns) == "" && ev.Snapshot.Text(site.Terms) == "" {
+		// The site answered that it has neither a returns policy nor terms
+		// of sale: the buyer is told nothing about sending an order back.
+		if ev.Snapshot.Absent[site.Returns] && ev.Snapshot.Absent[site.Terms] {
+			return hit(id, weight, 10, "returns_policy_absent", nil)
+		}
 		return unknown(id, weight, "no_returns_policy_found")
 	}
 	var reasons []string
@@ -426,9 +431,10 @@ func NoLegalEntity(ev Evidence) Result {
 			return hit(id, weight, 10, "legal_mentions_missing", map[string]any{"missing": missing})
 		}
 		return clear(id, weight, "legal_entity_named")
-	case onlyHome(s):
+	case onlyHome(s) && !(s.Absent[site.Legal] && s.Absent[site.Terms]):
 		// Nothing but the home page was read: Vigie cannot tell a shop
-		// without a legal notice from a site it could not browse.
+		// without a legal notice from a site it could not browse. When the
+		// site itself answered that neither page exists, it can.
 		return unknown(id, weight, "site_pages_not_found")
 	case s.Text(site.Legal) == "" && s.Text(site.Terms) == "":
 		return hit(id, weight, 25, "no_legal_notice", nil)

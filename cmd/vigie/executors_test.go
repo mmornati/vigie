@@ -68,6 +68,13 @@ func TestExecutorsCommandShowsWhoIsThere(t *testing.T) {
 		t.Errorf("unexpected output:\n%s", out.String())
 	}
 
+	// A server built from the sources has no number to compare with.
+	out.Reset()
+	printExecutors(&out, tokens, states, now, "dev")
+	if strings.Contains(out.String(), "this server runs") {
+		t.Errorf("an unnumbered build warns about versions:\n%s", out.String())
+	}
+
 	out.Reset()
 	printExecutors(&out, []auth.Record{person}, nil, now, "v0.5.0")
 	if !strings.Contains(out.String(), "No executor") {

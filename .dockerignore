@@ -4,3 +4,5 @@
 !cmd
 !internal
 !data
+!web/embed.go
+!web/app

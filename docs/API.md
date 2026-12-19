@@ -89,7 +89,8 @@ A report with `"remote": true` was read by a remote executor because this server
 ## The web page
 
 `GET /` serves a page where a person pastes a shop's address; its files are under `/app/`. It is a client
-like the others: it calls `POST /v1/check` with the person's token. `VIGIE_WEB=off` removes it.
+like the others: it calls `POST /v1/check` with the person's token. `VIGIE_WEB=off` removes it. Only a fixed
+list of files is served. The page has a web app manifest, so it can be installed; it has no service worker.
 
 ## Executor routes
 
@@ -97,7 +98,7 @@ like the others: it calls `POST /v1/check` with the person's token. `VIGIE_WEB=o
 clients. They take an executor token (`vx_…`), which the check endpoint refuses, and refuse a person's
 token. A poll is answered with `{"id": "…", "url": "…"}` or, after 25 seconds without work, with `204`. A
 result is `{"id": "…", "report": {…}}`, or `{"id": "…"}` when the check failed; `404 unknown_job` when the
-job was not given to that executor. See `docs/DEPLOY.md`.
+job was not given to that executor. See [Deployment](DEPLOY.md#optional-a-remote-executor).
 
 ## `GET /healthz`
 

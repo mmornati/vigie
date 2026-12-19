@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addressIn, failureNote, tokenFromHash } from "../app/page.js";
+import { addressIn, failureNote, installWay, tokenFromHash, tokenIn } from "../app/page.js";
 import { originOf } from "../app/lib.js";
 
 const token = "vg_0a1b2c3d_" + "A".repeat(43);
@@ -35,4 +35,26 @@ test("a failed request says what the browser said, and nothing else", () => {
   // No address, no markup, no long text.
   const note = failureNote(new TypeError("<b>bad</b> https://shop.example/x?token=1 " + "y".repeat(200)), false, true);
   assert.ok(!note.includes("shop.example") && note.length < 100, note);
+});
+
+test("a device is set up with the token or with the whole personal link", () => {
+  const token = "vg_0a1b2c3d_" + "A".repeat(43);
+  assert.equal(tokenIn(token), token);
+  assert.equal(tokenIn("  " + token + "\n"), token);
+  assert.equal(tokenIn("https://vigie.example/#token=" + token), token);
+  assert.equal(tokenIn("Voici ton lien : https://vigie.example/#token=" + token + " garde-le"), token);
+  assert.equal(tokenIn(token + "A"), "");
+  assert.equal(tokenIn("vx_0a1b2c3d_" + "A".repeat(43)), "");
+  assert.equal(tokenIn("hello"), "");
+});
+
+test("the install hint fits the device", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
+  assert.equal(installWay(true, true, iphone, 5), "installed");
+  assert.equal(installWay(false, true, "Mozilla/5.0 (Linux; Android 14) Chrome/130", 5), "prompt");
+  assert.equal(installWay(false, false, iphone, 5), "ios");
+  assert.equal(installWay(false, false, mac, 5), "ios"); // an iPad
+  assert.equal(installWay(false, false, mac, 0), "");
+  assert.equal(installWay(false, false, "Mozilla/5.0 (Windows NT 10.0) Firefox/130", 0), "");
 });

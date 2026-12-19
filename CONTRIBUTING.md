@@ -59,8 +59,10 @@ test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
 ```
 
 ```bash
-node --test extension/tests/lib.test.mjs
+node --test extension/tests/lib.test.mjs web/tests/page.test.mjs
 ```
+
+`web/app/lib.js` is a copy of `extension/lib.js`: after changing one, copy it over the other.
 
 If you changed the documentation or the site:
 

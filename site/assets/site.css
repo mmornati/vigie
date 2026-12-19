@@ -73,7 +73,7 @@ section { padding: 96px 0; }
 @media (max-width: 820px) { .facts3 { grid-template-columns: 1fr; } }
 
 /* ways to use */
-.ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 48px; }
+.ways { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin-top: 48px; }
 .way { background: var(--card); border: 1px solid var(--hair); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
 .way p { color: var(--soft); font-size: .95rem; } .way a { margin-top: auto; padding-top: 8px; font-weight: 600; color: var(--beam-ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .way .tag { font: 600 .7rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--grey); }

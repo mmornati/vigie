@@ -1,6 +1,9 @@
 # Phones
 
-There is no app to install: the phone's share menu calls the same API as the browser extension.
+The simplest way is the server's [web page](USAGE.md#web-page), which installs on the home screen like an app:
+open it, paste the shop's address. This page is about the other way, the phone's **share menu**, which saves
+the copy and paste. It calls the same API as the browser extension.
+
 Each person uses **their own token** (see [API.md](API.md)). Anyone holding the phone unlocked can read the
 token from the shortcut, so revoke it if the phone is lost: `vigie token revoke <id>`.
 

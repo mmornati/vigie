@@ -36,8 +36,8 @@ flag a shop that was created last week, before anyone has had time to complain a
 
 | You are on | You use | |
 |---|---|---|
+| Any phone, tablet or computer | The server's own web page: open it, paste the shop's address. It installs like an app | [Guide](docs/USAGE.md#web-page) |
 | A computer | The browser extension: Chrome, Edge, Brave, Firefox, and Safari on a Mac | [Guide](extension/README.md) |
-| Any phone, tablet or computer | The server's own web page: open it, paste the shop's address | [Guide](docs/USAGE.md#web-page) |
 | An iPhone or iPad | A ready-made Shortcut: one tap to add, then **Share → Vigie** | [Install](docs/MOBILE.md) |
 | An Android phone | The HTTP Shortcuts app, from the share menu | [Recipe](docs/MOBILE.md) |
 | A terminal or a script | `vigie check`, or `POST /v1/check` | [API](docs/API.md) |
@@ -75,17 +75,31 @@ it lowers the coverage, and a shop Vigie could not check enough is never shown g
   <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in five steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, thirteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
 </p>
 
+## How it is built
+
+One program, in two roles:
+
+- **The central server** holds everything: the API, the web page, the tokens, the cache, the scoring.
+- **A remote executor** is optional. Some shops refuse the addresses of hosting providers; an executor on
+  another network, a home server for instance, reads those for the server. It calls the server, opens no port,
+  keeps no data, and never decides the verdict.
+
+[Architecture](docs/ARCHITECTURE.md) shows the parts and the life of a check.
+[Safeguards](docs/SAFEGUARDS.md) lists what protects the server and the network an executor runs in, and what
+remains your responsibility.
+
 ## Principles
 
 - **Explainable.** Every verdict comes with its reasons, written by the server from fixed sentences.
 - **Deterministic.** The verdict is computed by code. The optional model layer may add a reason for
   suspicion; it can never remove one.
-- **Private.** Only the site's address is sent, never the page you are on. The server passes on nothing
+- **Private.** Only the site's address is sent, never the page you are on; the extension may add the
+  brand, name and price of the product on screen. The server passes on nothing
   but the shop's domain name and company number, to the registries and public archives it asks. It
   stores token hashes, a result cache and digests of what identifies the shops found at high risk:
   nothing about who asked.
-- **Guarded.** The fetcher refuses private addresses and your server's own, so a check cannot be turned
-  against your network.
+- **Guarded.** The fetcher refuses private addresses and your server's own, on the server and on an executor,
+  so a check cannot be turned against your network.
 
 ## Quick start
 
@@ -101,8 +115,9 @@ VIGIE_DENY_IPS="203.0.113.10,2001:db8::10" docker compose up -d --build
 docker compose exec vigie /vigie token add "Alice"
 ```
 
-**3. Install a client** and give it the server address and the token: the
-[browser extension](extension/README.md) or the [phone shortcut](docs/MOBILE.md).
+**3. Open the server's address** in a browser and paste the token, or install the
+[browser extension](extension/README.md) or the [phone shortcut](docs/MOBILE.md). With `VIGIE_PUBLIC_URL` set,
+step 2 also prints a personal link that does it in one tap.
 
 Before you expose the server to the internet, go through the [deployment checklist](docs/DEPLOY.md):
 HTTPS, reverse proxy, hardening.
@@ -141,7 +156,7 @@ The report gives the verdict, the score, the share of checks that could be run, 
 | `VIGIE_LEARN_NETWORKS` | `on` | Remember digests of what identifies the operator of each shop found at high risk, so that their next shop is recognised ([details](docs/NETWORKS.md)). `off` disables it |
 | `VIGIE_SMTP_PROBE` | `off` | `on` asks the shop's mail server whether the contact mailbox exists (no message is sent). Needs outbound port 25, plus `VIGIE_SMTP_HELO` and `VIGIE_SMTP_MAIL_FROM` |
 
-The model layer has its own variables: see [Deployment](docs/DEPLOY.md).
+The model layer and the remote executor have their own variables: see [Deployment](docs/DEPLOY.md).
 
 </details>
 
@@ -164,8 +179,10 @@ OpenRouter. `vigie eval` measures a model on the repository's fixtures before yo
 
 ## Documentation
 
-- [Use it](docs/USAGE.md): the extension, the phone, the command line
-- [Deployment](docs/DEPLOY.md): the checklist, Compose, Coolify
+- [Use it](docs/USAGE.md): the web page, the extension, the phone, the command line
+- [Architecture](docs/ARCHITECTURE.md): the parts, and the life of a check
+- [Safeguards](docs/SAFEGUARDS.md): what is protected, how, and what is not
+- [Deployment](docs/DEPLOY.md): the checklist, Compose, Coolify, Cloudflare, the remote executor
 - [API](docs/API.md): the endpoint, errors, limits, tokens, usage figures
 - [Known networks](docs/NETWORKS.md): what the server learns by itself, and your own list
 - [Design and plan](docs/PLAN.md): every signal, its weight and why; the threat model
@@ -175,6 +192,7 @@ OpenRouter. `vigie eval` measures a model on the repository's fixtures before yo
 | Folder | What |
 |---|---|
 | `cmd/`, `internal/` | The Go service and command line: checks, scoring, API (one static binary) |
+| `web/` | The web page the server serves |
 | `extension/` | The browser extension |
 | `testdata/fixtures/` | Invented shops the verdicts are measured on (`vigie eval`) |
 | `scripts/` | Smoke test of the image, data updates, release build |

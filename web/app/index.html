@@ -8,7 +8,11 @@
 <title>Vigie</title>
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" href="/app/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/app/icon-192.png">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vigie">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
@@ -54,6 +58,11 @@
     <p class="age"><span id="age"></span> <button id="recheck" type="button" hidden></button></p>
     <p id="disclaimer" class="disclaimer"></p>
   </section>
+
+  <p id="install" class="install" hidden>
+    <span id="install-text"></span>
+    <button type="button" id="install-go" hidden></button>
+  </p>
 
   <p class="foot"><button type="button" id="forget" class="link" hidden></button></p>
 </main>

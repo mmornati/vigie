@@ -1,7 +1,7 @@
 // The web page of a Vigie server: paste a shop's address, read the result.
 // Same origin as the API, no third-party code, nothing rendered as HTML.
 import { ageOf, checkBody, errorKey, originOf, parseReport, pickLang, t, validToken } from "./lib.js";
-import { addressIn, failureNote, tokenFromHash } from "./page.js";
+import { addressIn, failureNote, installWay, tokenFromHash, tokenIn } from "./page.js";
 
 const lang = pickLang(navigator.language);
 const $ = (id) => document.getElementById(id);
@@ -9,7 +9,10 @@ const KEY = "vigie.token";
 
 const TEXT = {
   fr: {
-    setup: "Cet appareil n'a pas encore de jeton. Ouvrez le lien personnel qu'on vous a envoyé, ou collez votre jeton ici.",
+    setup: "Cet appareil n'a pas encore de jeton. Ouvrez le lien personnel qu'on vous a envoyé, ou collez ici ce lien ou votre jeton.",
+    installIos: "Pour avoir Vigie comme une application : touchez Partager, puis « Sur l'écran d'accueil ». L'application installée demandera une fois votre lien personnel.",
+    installPrompt: "Vigie peut s'installer comme une application sur cet appareil.",
+    installGo: "Installer",
     token: "Jeton personnel",
     save: "Enregistrer",
     badToken: "Ce jeton n'a pas la bonne forme.",
@@ -21,7 +24,10 @@ const TEXT = {
     forgotten: "Jeton retiré de cet appareil.",
   },
   en: {
-    setup: "This device has no token yet. Open the personal link you were sent, or paste your token here.",
+    setup: "This device has no token yet. Open the personal link you were sent, or paste that link or your token here.",
+    installIos: "To have Vigie as an app: tap Share, then \"Add to Home Screen\". The installed app will ask once for your personal link.",
+    installPrompt: "Vigie can be installed as an app on this device.",
+    installGo: "Install",
     token: "Personal token",
     save: "Save",
     badToken: "This token does not have the right shape.",
@@ -195,7 +201,9 @@ function start() {
 
   $("setup").addEventListener("submit", (e) => {
     e.preventDefault();
-    const typed = $("token").value.trim();
+    // The token alone, or the whole personal link: an app installed on a
+    // phone keeps its own storage and cannot open the link itself.
+    const typed = tokenIn($("token").value);
     $("token").value = "";
     if (!validToken(typed)) {
       $("setup-error").textContent = tt("badToken");
@@ -232,6 +240,38 @@ function start() {
       }
     });
   }
+
+  // Installing: the browser's own prompt where there is one, the two taps
+  // to make on an iPhone otherwise, nothing once it runs from the home screen.
+  let offer = null;
+  const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  const install = () => {
+    const way = installWay(standalone(), offer !== null, navigator.userAgent, navigator.maxTouchPoints);
+    $("install").hidden = way !== "prompt" && way !== "ios";
+    $("install-text").textContent = way === "prompt" ? tt("installPrompt") : way === "ios" ? tt("installIos") : "";
+    $("install-go").hidden = way !== "prompt";
+  };
+  $("install-go").textContent = tt("installGo");
+  $("install-go").addEventListener("click", async () => {
+    const asked = offer;
+    offer = null;
+    install();
+    try {
+      await asked?.prompt();
+    } catch {
+      // The browser declined: nothing to do.
+    }
+  });
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    offer = e;
+    install();
+  });
+  window.addEventListener("appinstalled", () => {
+    offer = null;
+    install();
+  });
+  install();
 
   $("forget").addEventListener("click", () => {
     setToken("");

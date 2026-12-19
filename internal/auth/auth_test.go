@@ -143,3 +143,51 @@ func TestNamesAndBearer(t *testing.T) {
 		}
 	}
 }
+
+func TestExecutorTokensAndPersonTokensNeverMix(t *testing.T) {
+	st, _ := open(t)
+	ctx := context.Background()
+	person, prec, err := auth.Generate("Camille")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec, erec, err := auth.GenerateExecutor("maison")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []auth.Record{prec, erec} {
+		if err := st.AddToken(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v := &auth.Verifier{Store: st}
+	if !strings.HasPrefix(exec, "vx_") || !erec.IsExecutor() || prec.IsExecutor() {
+		t.Fatalf("shapes: %q %+v", exec[:3], erec.Name)
+	}
+	if _, ok := v.Verify(ctx, person); !ok {
+		t.Error("a person's token must run checks")
+	}
+	if _, ok := v.VerifyExecutor(ctx, exec); !ok {
+		t.Error("an executor's token must be accepted as one")
+	}
+	// Neither passes for the other, as it is or with the other's prefix.
+	for name, tok := range map[string]string{
+		"executor as person":  exec,
+		"executor relabelled": "vg_" + exec[3:],
+	} {
+		if _, ok := v.Verify(ctx, tok); ok {
+			t.Errorf("%s runs checks", name)
+		}
+	}
+	for name, tok := range map[string]string{
+		"person as executor": person,
+		"person relabelled":  "vx_" + person[3:],
+	} {
+		if _, ok := v.VerifyExecutor(ctx, tok); ok {
+			t.Errorf("%s is accepted as an executor", name)
+		}
+	}
+	if _, _, err := auth.Generate("executor:maison"); err == nil {
+		t.Error("a person's token name cannot carry the executor mark")
+	}
+}

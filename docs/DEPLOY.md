@@ -56,6 +56,31 @@ If the port is closed, those domains keep an unknown age and nothing else change
 A shop may refuse the address of a hosting provider: the result then says "the site refused to answer Vigie".
 `vigie stats` counts those refusals; many of them mean the server would read more from another network.
 
+## Optional: a remote executor
+
+Some shops refuse the addresses of hosting providers. An executor on another network (a home server, for
+instance) reads those sites for the central server. It opens no port: it calls the central server.
+
+1. On the central server, create its token (shown once): `vigie token executor home`.
+2. On the other machine, with `docker-compose.executor.yml` from this repository:
+
+   ```bash
+   VIGIE_VERSION=0.5.0 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7" docker compose -f docker-compose.executor.yml up -d
+   ```
+
+3. `vigie stats` on the central server then counts the sites "read by a remote executor".
+
+What to know before running one at home:
+
+- The executor reads addresses chosen by other people from inside your network. Private and local addresses
+  are always refused, after redirects and DNS changes too. Give the container a network of its own (the
+  compose file does) and, if your router allows it, no route to the rest of the LAN.
+- The shops it reads see your home address, as they would if you visited them.
+- It holds no token of the family and no model key. If it is compromised it can return false reports for
+  the sites it is asked about; it cannot read the database or run checks. Revoke its token with
+  `vigie token revoke <id>`.
+- Run the same version on both sides: a report with a different list of signals is discarded.
+
 ## Optional: SMTP probe
 
 `VIGIE_SMTP_PROBE=on` lets Vigie ask a shop's mail server whether the contact mailbox exists. It needs:

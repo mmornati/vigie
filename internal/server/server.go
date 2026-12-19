@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/internal/config"
+	"github.com/mmornati/vigie/internal/executor"
 )
 
 // maxBodyBytes caps every request body (plan 5.4).
@@ -32,7 +33,12 @@ func New(cfg config.Config, log *slog.Logger, a *API) *Server {
 	s := &Server{cfg: cfg, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	if a != nil && a.Checker != nil && a.Verifier != nil {
-		s.mux.HandleFunc("POST /v1/check", newAPI(*a).handleCheck)
+		api := newAPI(*a)
+		s.mux.HandleFunc("POST /v1/check", api.handleCheck)
+		if a.Executors != nil && a.ExecutorVerifier != nil {
+			s.mux.HandleFunc("POST "+executor.PollPath, api.handleExecutorPoll)
+			s.mux.HandleFunc("POST "+executor.ResultPath, api.handleExecutorResult)
+		}
 	}
 	return s
 }
@@ -57,10 +63,11 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      s.cfg.CheckDeadline + s.syncModelTime() + 10*time.Second,
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    16 << 10,
-		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
+		// A check may wait for a remote executor after its own attempt.
+		WriteTimeout:   s.cfg.CheckDeadline + s.syncModelTime() + executor.JobWait + 10*time.Second,
+		IdleTimeout:    60 * time.Second,
+		MaxHeaderBytes: 16 << 10,
+		ErrorLog:       slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -113,7 +120,12 @@ func securityHeaders(next http.Handler) http.Handler {
 
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if r.URL.Path == executor.ResultPath {
+			// A report is larger than a request for one.
+			limit = maxResultBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -171,6 +183,11 @@ func accessLog(log *slog.Logger, next http.Handler) http.Handler {
 		route := req.Pattern
 		if route == "" {
 			route = "unmatched"
+		}
+		// An executor asks for work twice a minute: only the polls that
+		// handed out a job, or failed, are worth a line.
+		if route == "POST "+executor.PollPath && sw.status == http.StatusNoContent {
+			return
 		}
 		log.Info("request", "route", route, "status", sw.status, "ms", time.Since(start).Milliseconds(), "token", tokenID)
 	})

@@ -83,6 +83,16 @@ The sentence is also the third line of `text`.
 `cached` and `checked_at` say whether the answer came from the cache and when the site was read: a client
 can show the age of what it displays.
 
+A report with `"remote": true` was read by a remote executor because this server could not read the site.
+
+## Executor routes
+
+`POST /v1/executor/poll` and `POST /v1/executor/result` are for remote executors (`vigie executor`), not for
+clients. They take an executor token (`vx_…`), which the check endpoint refuses, and refuse a person's
+token. A poll is answered with `{"id": "…", "url": "…"}` or, after 25 seconds without work, with `204`. A
+result is `{"id": "…", "report": {…}}`, or `{"id": "…"}` when the check failed; `404 unknown_job` when the
+job was not given to that executor. See `docs/DEPLOY.md`.
+
 ## `GET /healthz`
 
 Returns `{"status":"ok"}`. No authentication, no information.

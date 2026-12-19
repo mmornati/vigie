@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -126,6 +127,10 @@ type Checker struct {
 	// Whois reads the registration date of the domains whose registry has
 	// no RDAP service; nil leaves their age to the archives.
 	Whois func(ctx context.Context, domain string) (rdap.Info, error)
+	// Remote, when set, has another Vigie on a different network read a
+	// site this one could not read. Its report is not trusted as it is:
+	// see adopt.
+	Remote func(ctx context.Context, rawURL string) (*Report, error)
 	// Deadline bounds one whole analysis.
 	Deadline time.Duration
 	// Now is the clock; defaults to time.Now.
@@ -185,7 +190,9 @@ type Report struct {
 	Reachable bool   `json:"reachable"`
 	// Unread says why the site could not be read, as one of the Unread*
 	// codes; "" when it was read. It never holds anything the site sent.
-	Unread   string          `json:"unread,omitempty"`
+	Unread string `json:"unread,omitempty"`
+	// Remote is true when the site was read by a remote executor.
+	Remote   bool            `json:"remote,omitempty"`
 	Platform string          `json:"platform,omitempty"`
 	Verdict  scoring.Verdict `json:"verdict"`
 	Score    int             `json:"score"`
@@ -245,6 +252,93 @@ func unreadReason(home *netguard.Response, err error) string {
 	return UnreadNotAPage
 }
 
+var (
+	reRemoteCode     = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+	reRemotePlatform = regexp.MustCompile(`^[a-z0-9_-]{0,24}$`)
+	reRemoteParam    = regexp.MustCompile(`^[\p{L}\p{N} &'._-]{1,64}$`)
+)
+
+// adopt copies into rep what a remote executor read, when the answer is
+// about the same site and has the shape of a report. The executor is another
+// machine: it is believed about what it found, never about what a report
+// is. Ids, order and weights are this server's; states, codes and parameters
+// are checked one by one; the verdict is computed here from the result.
+func adopt(rep, remote *Report) bool {
+	if remote == nil || !remote.Reachable || remote.Domain != rep.Domain ||
+		len(remote.Signals) != len(rep.Signals) || !reRemotePlatform.MatchString(remote.Platform) {
+		return false
+	}
+	out := make([]signals.Result, len(rep.Signals))
+	for i, local := range rep.Signals {
+		r := remote.Signals[i]
+		if r.ID != local.ID || !reRemoteCode.MatchString(r.Code) || r.Penalty < 0 || r.Penalty > local.Weight {
+			return false
+		}
+		switch r.State {
+		case signals.Hit:
+		case signals.Clear, signals.Unknown:
+			if r.Penalty != 0 {
+				return false
+			}
+		default:
+			return false
+		}
+		params, ok := remoteParams(r.Params)
+		if !ok {
+			return false
+		}
+		out[i] = signals.Result{ID: local.ID, State: r.State, Penalty: r.Penalty, Code: r.Code, Params: params, Weight: local.Weight}
+		// The age of the domain was read here, from the registry: a remote
+		// answer does not replace it.
+		if local.ID == "S1" && local.State != signals.Unknown {
+			out[i] = local
+		}
+	}
+	rep.Signals, rep.Platform = out, remote.Platform
+	rep.Reachable, rep.Unread, rep.Remote = true, "", true
+	return true
+}
+
+// remoteParams keeps numbers, booleans, short plain strings and short lists
+// of those; anything else refuses the report.
+func remoteParams(in map[string]any) (map[string]any, bool) {
+	if len(in) == 0 {
+		return nil, true
+	}
+	if len(in) > 8 {
+		return nil, false
+	}
+	plain := func(v any) bool {
+		switch x := v.(type) {
+		case float64, bool, int:
+			return true
+		case string:
+			return reRemoteParam.MatchString(x)
+		}
+		return false
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		if !reRemoteCode.MatchString(k) {
+			return nil, false
+		}
+		if list, ok := v.([]any); ok {
+			if len(list) > 8 {
+				return nil, false
+			}
+			for _, e := range list {
+				if !plain(e) {
+					return nil, false
+				}
+			}
+		} else if !plain(v) {
+			return nil, false
+		}
+		out[k] = v
+	}
+	return out, true
+}
+
 // Outcomes of a model role for one check.
 const (
 	ModelOK      = "ok"
@@ -302,6 +396,7 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 	if c.Now != nil {
 		now = c.Now
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, c.Deadline)
 	defer cancel()
 
@@ -424,6 +519,16 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		}
 	}
 	rep.Signals = signals.All(ev)
+	// A site that does not answer this server may answer another network:
+	// a shop that filters hosting providers, a route that fails from here.
+	// A site that says it has no such page would say so anywhere.
+	if c.Remote != nil && !rep.Reachable && rep.Unread != UnreadMissing && parent.Err() == nil {
+		if remote, rerr := c.Remote(parent, rawURL); rerr == nil && adopt(rep, remote) {
+			// The local deadline may have passed while this server waited
+			// for its own attempt; the rest runs on the caller's context.
+			ctx = parent
+		}
+	}
 	// Only the site's main host can be "established": a subdomain of a famous
 	// domain may be rented out or user-controlled.
 	established := host == ev.Domain && ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import { linksOf } from "../lib.js";
 import { ageOf, checkBody, errorKey, normalizeServer, originOf, parseReport, pickLang, productOf, sortSignals, t, tokenToSave, validToken } from "../lib.js";
 
 const dir = new URL("../", import.meta.url);
@@ -62,6 +63,22 @@ test("unexpected server answers are refused or reduced", () => {
   assert.equal(r.coverage, 0);
   assert.deepEqual(r.signals, [{ state: "hit", message: "" }, { state: "hit", message: "ok" }]);
   assert.equal(parseReport({ verdict: "green", signals: Array(500).fill({ state: "clear", message: "m" }) }).signals.length, 30);
+});
+
+test("links go to the review services only", () => {
+  const ok = { label: "Avis sur Trustpilot", url: "https://fr.trustpilot.com/search?query=shop.example" };
+  assert.deepEqual(linksOf([ok]), [ok]);
+  for (const url of ["http://fr.trustpilot.com/x", "https://evil.example/", "javascript:alert(1)", "https://fr.trustpilot.com.evil.example/",
+    "https://user@www.trustpilot.com/", "https://www.trustpilot.com:8443/", "nonsense", 42]) {
+    assert.deepEqual(linksOf([{ label: "x", url }]), [], String(url));
+  }
+  assert.deepEqual(linksOf("<a>"), []);
+  assert.equal(linksOf(Array(10).fill(ok)).length, 3);
+  assert.equal(linksOf([{ ...ok, label: "l".repeat(200) }])[0].label.length, 60);
+  const r = parseReport({ verdict: "unknown", notice: "n".repeat(900), links: [ok, { label: "x", url: "https://evil.example/" }] });
+  assert.equal(r.notice.length, 300);
+  assert.deepEqual(r.links, [ok]);
+  assert.deepEqual(parseReport({ verdict: "red" }).links, []);
 });
 
 test("errors and languages", () => {

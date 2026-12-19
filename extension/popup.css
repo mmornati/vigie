@@ -27,6 +27,9 @@ li::before { position: absolute; left: 2px; font-weight: 700; }
 .disclaimer { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
 
 .summary { margin: 0 0 10px; font-size: 13px; line-height: 1.4; }
+.notice { font-weight: 600; }
+.links { margin: 12px 0 0; font-size: 12px; line-height: 1.6; }
+.links a { display: block; color: inherit; }
 .age { margin: 12px 0 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .age button { padding: 4px 9px; font-size: 12px; }
 .age + .disclaimer { margin-top: 6px; }

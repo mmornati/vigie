@@ -19,6 +19,7 @@ import (
 
 	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/config"
+	"github.com/mmornati/vigie/internal/i18n"
 	"github.com/mmornati/vigie/internal/netguard"
 	"github.com/mmornati/vigie/internal/signals"
 )
@@ -485,6 +486,29 @@ func TestProductOfTheOpenPageIsPassedOn(t *testing.T) {
 	} {
 		if rec = hn.post(body, bearer(goodToken)); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", body, rec.Code)
+		}
+	}
+}
+
+func TestAnswerSaysWhyASiteWasNotReadAndWhereReviewsAre(t *testing.T) {
+	rep := &check.Report{Domain: "shop.example.com", Verdict: "unknown", Unread: check.UnreadRefused}
+	fr := view(rep, "fr")
+	if fr.Unread != "refused" || !strings.Contains(fr.Notice, "refusé") || !strings.Contains(fr.Text, fr.Notice) {
+		t.Errorf("notice: %q %q\n%s", fr.Unread, fr.Notice, fr.Text)
+	}
+	if len(fr.Links) != 2 || fr.Links[0].URL != "https://fr.trustpilot.com/search?query=shop.example.com" ||
+		fr.Links[1].URL != "https://www.signal-arnaques.com/?q=shop.example.com" {
+		t.Errorf("links: %+v", fr.Links)
+	}
+	en := view(&check.Report{Domain: "shop.example.com", Verdict: "green", Reachable: true}, "en")
+	if en.Unread != "" || en.Notice != "" || len(en.Links) != 2 || !strings.HasPrefix(en.Links[0].URL, "https://www.trustpilot.com/") {
+		t.Errorf("a site that was read: %+v", en)
+	}
+	for _, code := range []string{check.UnreadRefused, check.UnreadMissing, check.UnreadServerError, check.UnreadTimeout, check.UnreadNoConnection, check.UnreadNotAPage} {
+		for _, lang := range []string{"fr", "en"} {
+			if msg := i18n.Message(lang, "unread_"+code, nil); msg == "unread_"+code || msg == "" {
+				t.Errorf("no %s sentence for %s", lang, code)
+			}
 		}
 	}
 }

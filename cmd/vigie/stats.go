@@ -61,5 +61,15 @@ func printStats(w io.Writer, days int, totals map[string]int, remembered int) {
 			fmt.Fprintf(w, "  %-20s %d\n", v.label, n)
 		}
 	}
+	// Why sites could not be read: tells a server whose address shops
+	// refuse from one whose network is at fault.
+	for _, r := range []struct{ name, label string }{
+		{"refused", "refused by the site"}, {"timeout", "no answer in time"}, {"no_connection", "no connection"},
+		{"server_error", "error on the site"}, {"missing", "no home page"}, {"not_a_page", "not a page"},
+	} {
+		if n := totals["unread."+r.name]; n > 0 {
+			fmt.Fprintf(w, "  not read, %-20s %d\n", r.label, n)
+		}
+	}
 	fmt.Fprintf(w, "Shops remembered as found at high risk: %d.\n", remembered)
 }

@@ -69,6 +69,13 @@ var messages = map[string]pair{
 	"no_phone":         {"Aucun numéro de téléphone n'est indiqué.", "No phone number is given."},
 	"phone_present":    {"Un numéro de téléphone est indiqué.", "A phone number is given."},
 	"site_unreachable": {"Le site n'a pas pu être lu.", "The site could not be read."},
+	// Why the site could not be read (check.Unread* codes, prefixed).
+	"unread_refused":       {"Le site a refusé de répondre à Vigie : il filtre les lectures automatiques ou l'adresse du serveur. Cela ne dit rien de sa fiabilité.", "The site refused to answer Vigie: it filters automated readers or the server's address. This says nothing about how reliable it is."},
+	"unread_missing":       {"Le site répond qu'il n'a pas de page d'accueil.", "The site answers that it has no home page."},
+	"unread_server_error":  {"Le site a répondu par une erreur de son côté. Réessayez plus tard.", "The site answered with an error of its own. Try again later."},
+	"unread_timeout":       {"Le site n'a pas répondu à temps. Réessayez plus tard.", "The site did not answer in time. Try again later."},
+	"unread_no_connection": {"Impossible de se connecter au site : il n'existe plus ou n'est pas joignable depuis le serveur Vigie.", "The site could not be connected to: it no longer exists or cannot be reached from the Vigie server."},
+	"unread_not_a_page":    {"Le site a répondu autre chose qu'une page lisible.", "The site answered something other than a page that can be read."},
 	// S7
 	"no_contact_email":         {"Aucune adresse e-mail de contact n'est indiquée.", "No contact e-mail address is given."},
 	"email_domain_no_mail":     {"L'adresse e-mail de contact ne peut pas recevoir de courrier.", "The contact e-mail address cannot receive mail."},

@@ -1,0 +1,41 @@
+{
+  "url": "https://bijoux-fixture.co/",
+  "now": "2026-12-09T12:00:00Z",
+  "expect": "red",
+  "signals": {
+    "S1": "hit/domain_age_lt_3m",
+    "S3": "hit/company_name_mismatch"
+  },
+  "mx": [
+    "bijoux-fixture.co"
+  ],
+  "routes": {
+    "https://bijoux-fixture.co/": {
+      "file": "home.html"
+    },
+    "https://bijoux-fixture.co/mentions-legales": {
+      "file": "mentions-legales.html"
+    },
+    "https://bijoux-fixture.co/conditions-generales-de-vente": {
+      "file": "conditions-generales-de-vente.html"
+    },
+    "https://bijoux-fixture.co/livraison": {
+      "file": "livraison.html"
+    },
+    "https://bijoux-fixture.co/retours": {
+      "file": "retours.html"
+    },
+    "https://bijoux-fixture.co/contact": {
+      "file": "contact.html"
+    },
+    "https://bijoux-fixture.co/a-propos": {
+      "file": "a-propos.html"
+    },
+    "https://recherche-entreprises.api.gouv.fr/search?per_page=1&q=900000068": {
+      "file": "registre.json"
+    }
+  },
+  "whois": {
+    "bijoux-fixture.co": "whois.txt"
+  }
+}

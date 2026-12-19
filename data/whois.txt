@@ -1,0 +1,15 @@
+# WHOIS servers (RFC 3912) of the top-level domains that have no RDAP service
+# and whose registry publishes the date a domain was created.
+# One per line: tld = server. Checked by hand; a TLD that gains RDAP in the
+# IANA bootstrap file is read there first and its line can go.
+# Left out because the registry gives no creation date: de, eu, ch, es.
+be = whois.dns.be
+cn = whois.cnnic.cn
+co = whois.registry.co
+gg = whois.gg
+io = whois.nic.io
+it = whois.nic.it
+me = whois.nic.me
+ru = whois.tcinet.ru
+us = whois.nic.us
+ws = whois.website.ws

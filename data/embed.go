@@ -25,3 +25,8 @@ var Networks []byte
 //
 //go:embed brands.txt
 var Brands string
+
+// Whois lists the WHOIS servers of the TLDs without RDAP, as "tld = server".
+//
+//go:embed whois.txt
+var Whois string

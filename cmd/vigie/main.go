@@ -28,6 +28,7 @@ import (
 	"github.com/mmornati/vigie/internal/server"
 	"github.com/mmornati/vigie/internal/signals"
 	"github.com/mmornati/vigie/internal/store"
+	"github.com/mmornati/vigie/internal/whois"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -216,6 +217,11 @@ func newChecker(cfg config.Config, cache *store.Store) (*check.Checker, error) {
 	})
 	c := check.NewChecker(f, rc, cfg.CheckDeadline)
 	c.History = cfg.History
+	wc, err := whois.NewClient(data.Whois, f.DialGuarded)
+	if err != nil {
+		return nil, err
+	}
+	c.Whois = wc.Lookup
 
 	list := data.Networks
 	if cfg.NetworksFile != "" {
@@ -345,6 +351,9 @@ func checkCmd(args []string) int {
 // found, then what could not be checked.
 func printReport(w io.Writer, rep *check.Report, lang string) {
 	fmt.Fprintf(w, "%s — %s (score %d/100, coverage %d %%)\n", rep.Domain, i18n.Verdict(lang, string(rep.Verdict)), rep.Score, rep.Coverage)
+	if rep.Unread != "" {
+		fmt.Fprintf(w, "  %s\n", i18n.Message(lang, "unread_"+rep.Unread, nil))
+	}
 	for _, group := range []struct {
 		state signals.State
 		mark  string

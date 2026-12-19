@@ -152,6 +152,8 @@ export function parseReport(data) {
     score: num(data.score),
     coverage: num(data.coverage),
     summary: text(data.summary, 600),
+    notice: text(data.notice, 300),
+    links: linksOf(data.links),
     cached: data.cached === true,
     checkedAt: timeOf(data.checked_at),
     signals: sortSignals(Array.isArray(data.signals) ? data.signals.slice(0, 30) : []).map((s) => ({
@@ -159,6 +161,27 @@ export function parseReport(data) {
       message: text(s.message, 300),
     })),
   };
+}
+
+// The only places a result may link to: the review services the server
+// names. A link anywhere else is dropped, whatever the server says.
+const LINK_HOSTS = new Set(["fr.trustpilot.com", "www.trustpilot.com", "www.signal-arnaques.com"]);
+
+/** Links to what other people say about the site: https, known hosts only. */
+export function linksOf(list) {
+  const out = [];
+  for (const l of Array.isArray(list) ? list.slice(0, 6) : []) {
+    if (!l || typeof l.url !== "string" || typeof l.label !== "string" || l.url.length > 400) continue;
+    let u;
+    try {
+      u = new URL(l.url);
+    } catch {
+      continue;
+    }
+    if (u.protocol !== "https:" || !LINK_HOSTS.has(u.hostname) || u.username || u.password || u.port) continue;
+    out.push({ label: l.label.slice(0, 60), url: u.href });
+  }
+  return out.slice(0, 3);
 }
 
 /** Milliseconds of an ISO date, or null when it is not one. */
@@ -204,6 +227,7 @@ const STRINGS = {
     ageHours: "Analysé il y a {n} h.",
     ageDays: "Analysé il y a {n} jours.",
     recheck: "Analyser à nouveau",
+    links: "Ce qu'en disent les autres :",
     optServer: "Adresse du serveur",
     optToken: "Jeton personnel",
     optSave: "Enregistrer",
@@ -237,6 +261,7 @@ const STRINGS = {
     ageHours: "Checked {n} h ago.",
     ageDays: "Checked {n} days ago.",
     recheck: "Check again",
+    links: "What others say:",
     optServer: "Server address",
     optToken: "Personal token",
     optSave: "Save",

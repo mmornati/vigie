@@ -36,7 +36,7 @@ Shops are read in French, English, German, Italian, Spanish and Dutch. In anothe
 the wording is reported as unknown, never as fine.
 
 The [animated diagram](https://mmornati.github.io/vigie/flow/) plays these steps one by one, and the
-[video](https://mmornati.github.io/vigie/video/vigie/) tells the story in seventy seconds.
+[video](https://mmornati.github.io/vigie/video/vigie/) tells the story in ninety seconds.
 
 ## Start here
 

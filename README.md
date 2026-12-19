@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://mmornati.github.io/vigie/"><b>Website</b></a> ·
   <a href="https://mmornati.github.io/vigie/docs/"><b>Docs</b></a> ·
-  <a href="https://mmornati.github.io/vigie/video/vigie/"><b>70-second video</b></a> ·
+  <a href="https://mmornati.github.io/vigie/video/vigie/"><b>90-second video</b></a> ·
   <a href="https://mmornati.github.io/vigie/flow/"><b>How a check works</b></a>
 </p>
 
@@ -72,7 +72,7 @@ Plain code turns the signals into a score out of 100 and a verdict: **High risk*
 it lowers the coverage, and a shop Vigie could not check enough is never shown green.
 
 <p align="center">
-  <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in five steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, fourteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
+  <a href="https://mmornati.github.io/vigie/flow/"><img src="site/flow/check.svg" width="760" alt="A check in six steps: the client sends the site address and a token, a guarded fetcher reads the shop's pages and the registers, an optional executor reads the shops that refuse the server, fourteen signals are scored, an optional model answers narrow questions, and the verdict comes back with its reasons."></a>
 </p>
 
 ## How it is built

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmornati/vigie/internal/llm"
 	"github.com/mmornati/vigie/internal/signals"
@@ -171,7 +172,7 @@ func TestModelsReadWhatAnExecutorSent(t *testing.T) {
 	decide := 0
 	for _, doc := range m.docs {
 		text := doc.Text()
-		if len(text) > llm.MaxDocumentBytes+100 || strings.ContainsAny(text, "\x00\x1b\xff") || strings.Contains(text, "FR76") || strings.Contains(text, "does not know") {
+		if len(text) > llm.MaxDocumentBytes+100 || strings.ContainsAny(text, "\x00\x1b") || !utf8.ValidString(text) || strings.Contains(text, "FR76") || strings.Contains(text, "does not know") {
 			t.Errorf("text given to a model: %.200q", text)
 		}
 		if strings.Contains(text, "notre service vous dira") {

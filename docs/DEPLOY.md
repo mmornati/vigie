@@ -79,6 +79,10 @@ A shop may refuse the address of a hosting provider: the result then says "the s
 
 ## Optional: a remote executor
 
+**One server is enough.** Without an executor nothing is missing and nothing waits: the server reads the shops
+by itself, and says so when one refuses it. Add an executor only if `vigie stats` shows many refusals and you
+have a machine on another network.
+
 Some shops refuse the addresses of hosting providers. An executor on another network (a home server, for
 instance) reads those sites for the central server. It opens no port: it calls the central server.
 

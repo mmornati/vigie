@@ -10,9 +10,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mmornati/vigie/internal/brands"
@@ -127,10 +127,14 @@ type Checker struct {
 	// Whois reads the registration date of the domains whose registry has
 	// no RDAP service; nil leaves their age to the archives.
 	Whois func(ctx context.Context, domain string) (rdap.Info, error)
-	// Remote, when set, has another Vigie on a different network read a
-	// site this one could not read. Its report is not trusted as it is:
-	// see adopt.
-	Remote func(ctx context.Context, rawURL string) (*Report, error)
+	// Remote, when set, has one or more Vigies on other networks read a
+	// site this one could not read, or not entirely. excerpts asks them for
+	// the page text the models need. What they send is not trusted as it
+	// is: see claimed and excerpts.
+	Remote func(ctx context.Context, rawURL string, excerpts bool) ([]RemoteRead, error)
+	// KeepPages fills Report.Pages. Only an executor whose owner allowed it
+	// sets it.
+	KeepPages bool
 	// Deadline bounds one whole analysis.
 	Deadline time.Duration
 	// Now is the clock; defaults to time.Now.
@@ -191,7 +195,8 @@ type Report struct {
 	// Unread says why the site could not be read, as one of the Unread*
 	// codes; "" when it was read. It never holds anything the site sent.
 	Unread string `json:"unread,omitempty"`
-	// Remote is true when the site was read by a remote executor.
+	// Remote is true when at least part of the report comes from a remote
+	// executor.
 	Remote   bool            `json:"remote,omitempty"`
 	Platform string          `json:"platform,omitempty"`
 	Verdict  scoring.Verdict `json:"verdict"`
@@ -213,6 +218,10 @@ type Report struct {
 	// Fingerprints are what could tie the shop to others. They are for the
 	// operator's `vigie fingerprint` only: never serialised, never cached.
 	Fingerprints networks.Fingerprints `json:"-"`
+	// Pages is the start of the text of the pages read, by kind, when the
+	// Checker keeps it (KeepPages). Never serialised with the report, never
+	// cached.
+	Pages map[string]string `json:"-"`
 }
 
 // Why a site could not be read.
@@ -250,97 +259,6 @@ func unreadReason(home *netguard.Response, err error) string {
 		return UnreadServerError
 	}
 	return UnreadNotAPage
-}
-
-var (
-	reRemoteCode     = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
-	reRemotePlatform = regexp.MustCompile(`^[a-z0-9_-]{0,24}$`)
-	reRemoteParam    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,24}$`)
-)
-
-// adopt copies into rep what a remote executor read, when the answer is
-// about the same site and has the shape of a report. The executor is another
-// machine: it is believed about what it found, never about what a report
-// is. Ids, order and weights are this server's; states, codes and parameters
-// are checked one by one; the verdict is computed here from the result.
-func adopt(rep, remote *Report) bool {
-	if remote == nil || !remote.Reachable || remote.Domain != rep.Domain ||
-		len(remote.Signals) != len(rep.Signals) || !reRemotePlatform.MatchString(remote.Platform) {
-		return false
-	}
-	out := make([]signals.Result, len(rep.Signals))
-	for i, local := range rep.Signals {
-		r := remote.Signals[i]
-		// A code this server has no sentence for would be shown as written:
-		// an executor does not get to write to the people who ask.
-		if r.ID != local.ID || !reRemoteCode.MatchString(r.Code) || !i18n.Has(r.Code) || r.Penalty < 0 || r.Penalty > local.Weight {
-			return false
-		}
-		switch r.State {
-		case signals.Hit:
-		case signals.Clear, signals.Unknown:
-			if r.Penalty != 0 {
-				return false
-			}
-		default:
-			return false
-		}
-		params, ok := remoteParams(r.Params)
-		if !ok {
-			return false
-		}
-		out[i] = signals.Result{ID: local.ID, State: r.State, Penalty: r.Penalty, Code: r.Code, Params: params, Weight: local.Weight}
-		// The age of the domain was read here, from the registry: a remote
-		// answer does not replace it.
-		if local.ID == "S1" && local.State != signals.Unknown {
-			out[i] = local
-		}
-	}
-	rep.Signals, rep.Platform = out, remote.Platform
-	rep.Reachable, rep.Unread, rep.Remote = true, "", true
-	return true
-}
-
-// remoteParams keeps numbers, booleans, short plain strings and short lists
-// of those; anything else refuses the report.
-func remoteParams(in map[string]any) (map[string]any, bool) {
-	if len(in) == 0 {
-		return nil, true
-	}
-	if len(in) > 8 {
-		return nil, false
-	}
-	plain := func(v any) bool {
-		switch x := v.(type) {
-		case float64, bool, int:
-			return true
-		case string:
-			// A short token (a country, a platform) or a brand this
-			// server knows: nothing that reads as an address or a phrase.
-			return reRemoteParam.MatchString(x) || brands.Listed(x)
-		}
-		return false
-	}
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		if !reRemoteCode.MatchString(k) {
-			return nil, false
-		}
-		if list, ok := v.([]any); ok {
-			if len(list) > 8 {
-				return nil, false
-			}
-			for _, e := range list {
-				if !plain(e) {
-					return nil, false
-				}
-			}
-		} else if !plain(v) {
-			return nil, false
-		}
-		out[k] = v
-	}
-	return out, true
 }
 
 // Outcomes of a model role for one check.
@@ -421,7 +339,15 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 	// domain is the one the redirects end on, and the session is then locked
 	// to it.
 	sess := c.NewSession(siteRequests, siteBytes)
-	home, herr := sess.Get(ctx, target.URL.String(), "text/html")
+	var refusals atomic.Int32
+	get := func(ctx context.Context, rawURL string, accept ...string) (*netguard.Response, error) {
+		resp, err := sess.Get(ctx, rawURL, accept...)
+		if err == nil && turnedAway(resp.Status) {
+			refusals.Add(1)
+		}
+		return resp, err
+	}
+	home, herr := get(ctx, target.URL.String(), "text/html")
 	if herr != nil && errors.Is(herr, netguard.ErrBlocked) {
 		return nil, herr
 	}
@@ -445,7 +371,7 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		if herr == nil && home.URL != nil {
 			root.Scheme, root.Host = home.URL.Scheme, home.URL.Host
 		}
-		if r, rerr := sess.Get(ctx, root.String(), "text/html"); rerr == nil && r.Status == http.StatusOK {
+		if r, rerr := get(ctx, root.String(), "text/html"); rerr == nil && r.Status == http.StatusOK {
 			home, herr = r, nil
 		}
 	}
@@ -477,7 +403,7 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			snap := site.Collect(ctx, sess.Get, ev.Domain, home)
+			snap := site.Collect(ctx, get, ev.Domain, home)
 			ev.Snapshot = snap
 			ev.Legal = legal.Extract(snap.AllText(site.Legal, site.Terms, site.Contact))
 			// Contact details often sit in the home page footer only.
@@ -495,7 +421,7 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 				defer inner.Done()
 				ev.Mail = c.mail(ctx, ev.Domain, ev.Legal)
 			}()
-			if st, perr := products.Collect(ctx, sess.Get, snap.BaseURL, snap.Platform, products.Listing{Home: home.Body, Catalogue: snap.Catalogue}); perr == nil {
+			if st, perr := products.Collect(ctx, get, snap.BaseURL, snap.Platform, products.Listing{Home: home.Body, Catalogue: snap.Catalogue}); perr == nil {
 				ev.Products = &st
 			}
 			inner.Wait()
@@ -523,16 +449,6 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		}
 	}
 	rep.Signals = signals.All(ev)
-	// A site that does not answer this server may answer another network:
-	// a shop that filters hosting providers, a route that fails from here.
-	// A site that says it has no such page would say so anywhere.
-	if c.Remote != nil && !rep.Reachable && rep.Unread != UnreadMissing && parent.Err() == nil {
-		if remote, rerr := c.Remote(parent, rawURL); rerr == nil && adopt(rep, remote) {
-			// The local deadline may have passed while this server waited
-			// for its own attempt; the rest runs on the caller's context.
-			ctx = parent
-		}
-	}
 	// Only the site's main host can be "established": a subdomain of a famous
 	// domain may be rented out or user-controlled.
 	established := host == ev.Domain && ev.RDAP != nil && scoring.IsEstablished(ev.Domain, ev.RDAP.Registered, ev.Now)
@@ -541,6 +457,35 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		r.Verdict, r.Score, r.Coverage = out.Verdict, out.Score, int(math.Round(out.Coverage*100))
 	}
 	rep.Established = established
+	pages := excerpts(ev.Snapshot)
+	if c.KeepPages {
+		rep.Pages = pages
+	}
+	// A site that does not answer this server may answer another network:
+	// a shop that filters hosting providers, a route that fails from here.
+	// The same goes for a site that refused some of its pages. One that says
+	// it has no such page would say so anywhere, and an established site is
+	// not judged on what its pages say.
+	borrowed := false
+	partly := rep.Reachable && !established && refusals.Load() > 0 && signals.Incomplete(rep.Signals)
+	if c.Remote != nil && parent.Err() == nil && (partly || (!rep.Reachable && rep.Unread != UnreadMissing)) {
+		rctx, stop := parent, context.CancelFunc(func() {})
+		if partly {
+			// There is an answer already: completing it may not take long.
+			rctx, stop = context.WithTimeout(parent, completeWait)
+		}
+		reads, rerr := c.Remote(rctx, rawURL, c.Decider != nil || c.Extractor != nil)
+		stop()
+		if rerr == nil {
+			var extra map[string]string
+			if extra = complete(rep, reads, pages); len(extra) > 0 {
+				ev, borrowed = withPages(ev, rep, extra), true
+			}
+		}
+		// The local deadline may have passed while this server waited; the
+		// rest runs on the caller's context.
+		ctx = parent
+	}
 	score(rep)
 	// A caller that went away mid-check (a phone that closed the connection)
 	// cancelled the fetches still running: the report describes part of the
@@ -552,11 +497,11 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 	// The memory follows the rules alone: what a model adds afterwards
 	// never decides which shops the next ones are compared with.
 	c.remember(ctx, rep, strong)
-	modelled := ev.Snapshot != nil && (c.Decider != nil || c.Extractor != nil || c.Summariser != nil)
+	modelled := (ev.Snapshot != nil || rep.Remote) && (c.Decider != nil || c.Extractor != nil || c.Summariser != nil)
 	switch {
 	case !modelled:
 	case !c.Background:
-		c.enrich(ctx, ev, rep, score)
+		c.enrich(ctx, ev, borrowed, rep, score)
 	case c.Cache == nil:
 		// Nowhere to put a late result.
 		rep.Model = &ModelInfo{}
@@ -572,7 +517,7 @@ func (c *Checker) check(ctx context.Context, rawURL string) (*Report, error) {
 		later := *rep
 		go func() {
 			defer c.releaseBackground()
-			c.enrich(context.WithoutCancel(ctx), ev, &later, score)
+			c.enrich(context.WithoutCancel(ctx), ev, borrowed, &later, score)
 			c.store(context.WithoutCancel(ctx), &later)
 		}()
 		return rep, nil
@@ -604,12 +549,12 @@ func (c *Checker) Wait() { c.bg.Wait() }
 // roles, which may add hits, then the optional summary of the final
 // findings. It has its own deadline: the collection deadline may be nearly
 // spent, and a slow shop must not silently disable the models.
-func (c *Checker) enrich(ctx context.Context, ev signals.Evidence, rep *Report, score func(*Report)) {
+func (c *Checker) enrich(ctx context.Context, ev signals.Evidence, borrowed bool, rep *Report, score func(*Report)) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.ModelTimeout)
 	defer cancel()
 	rep.Model = &ModelInfo{}
 	if c.Decider != nil || c.Extractor != nil {
-		rep.Signals, rep.Model = c.model(ctx, ev, rep.Signals)
+		rep.Signals, rep.Model = c.model(ctx, ev, borrowed, rep.Signals)
 		score(rep)
 	}
 	c.summarise(ctx, rep)
@@ -761,6 +706,10 @@ func (c *Checker) cached(ctx context.Context, host string, now time.Time) *Repor
 	if json.Unmarshal(raw, &rep) != nil || rep.Host != host {
 		return nil
 	}
+	// Weights are not stored; a report that is scored again needs them.
+	for i, r := range rep.Signals {
+		rep.Signals[i].Weight = signals.Weight(r)
+	}
 	rep.Cached = true
 	return &rep
 }
@@ -794,6 +743,9 @@ var (
 )
 
 func document(snap *site.Snapshot, budgets map[string]int, kinds ...site.Kind) llm.Document {
+	if snap == nil {
+		return llm.Document{}
+	}
 	sections := make([]llm.Section, 0, len(kinds))
 	for _, k := range kinds {
 		sections = append(sections, llm.Section{Name: string(k), Text: snap.Text(k)})
@@ -804,8 +756,9 @@ func document(snap *site.Snapshot, budgets map[string]int, kinds ...site.Kind) l
 // model runs the optional model layer and returns the signals it is allowed
 // to change. Only public page text is sent: nothing about the person who
 // asked, and not the address they shared. Any failure leaves the rule-based
-// signals untouched.
-func (c *Checker) model(ctx context.Context, ev signals.Evidence, base []signals.Result) ([]signals.Result, *ModelInfo) {
+// signals untouched. borrowed says that some of the text comes from a remote
+// executor: see onlyFromModel.
+func (c *Checker) model(ctx context.Context, ev signals.Evidence, borrowed bool, base []signals.Result) ([]signals.Result, *ModelInfo) {
 	info := &ModelInfo{}
 	var (
 		wg      sync.WaitGroup
@@ -873,6 +826,7 @@ func (c *Checker) model(ctx context.Context, ev signals.Evidence, base []signals
 		}
 		return true
 	}
+	before := ev
 	ev.Model = signals.ModelEvidence{
 		ReturnAddressOnRequest: yes(llm.QReturnAddressOnRequest, "S8"),
 		ReturnsToAsia:          yes(llm.QReturnsToAsia, "S8"),
@@ -890,7 +844,11 @@ func (c *Checker) model(ctx context.Context, ev signals.Evidence, base []signals
 	if ev.Legal.CompanyName == "" {
 		ev.Legal.CompanyName = facts.CompanyName
 	}
-	return signals.Merge(base, signals.All(ev), probable), info
+	enriched := signals.All(ev)
+	if borrowed {
+		enriched = onlyFromModel(base, signals.All(before), enriched)
+	}
+	return signals.Merge(base, enriched, probable), info
 }
 
 func (c *Checker) modelError(role string, err error) {

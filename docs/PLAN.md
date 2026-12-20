@@ -137,12 +137,24 @@ on another network. The central server keeps everything else.
 - **The executor calls the central server**, never the reverse: `POST /v1/executor/poll` is
   held open up to 25 s and answers with one job or `204`; `POST /v1/executor/result` returns
   the report. Nothing has to be opened on the executor's network.
-- **One order exists**: "check this address". The executor returns a report (states, reason
-  codes, numbers), never page content: it cannot be used as a relay.
-- **Fallback only.** The central server reads every site itself first. It asks an executor
-  only when it could not read the site (`refused`, `timeout`, `no_connection`,
-  `server_error`, `not_a_page`), never for a page the site says it does not have, and only if
-  an executor polled in the last 50 s. With no executor nothing changes.
+- **One order exists**: "check this address". The executor returns a report: states, reason
+  codes, numbers. It adds the start of the text of the shop's pages only when the central
+  server has models to give it to **and** the executor's owner set
+  `VIGIE_EXECUTOR_EXCERPTS=on`.
+- **Only when something is missing.** The central server reads every site itself first. It asks
+  executors when it could not read the site (`refused`, `timeout`, `no_connection`,
+  `server_error`, `not_a_page`), or when the site refused some of its pages (401, 403, 429,
+  451, 503) and a signal lacks them; never for a page the site says it does not have, nor to
+  complete an established site. With no executor nothing changes.
+- **Two at a time.** Up to two of the executors that polled in the last 50 s read the site at
+  the same moment, each once; which ones is whoever asks first, never the address. Once one has
+  read the site the other has 5 s left. Completing a partial reading takes 25 s at most.
+- **Combined, not averaged** (`signals.Combine`). Readings run the same rules: they differ by
+  what each could see, and an average would mix a finding with a blind spot. Signal by signal, a
+  finding replaces an unknown and a warning is never softened by a reading that did not meet it.
+  One exception: a warning that something is *absent* (no phone, no address, no legal notice,
+  no returns policy, the domain's holder standing in for a notice that was not read) gives way
+  to a reading that found it. The score and the verdict are computed once, from the result.
 - **Neither side trusts the other.** The executor validates each address with its own guarded
   fetcher and address policy, and reads at most 120 sites an hour whatever it is asked. The
   central server takes a remote report as a claim: same domain, same signals in the same
@@ -161,8 +173,13 @@ on another network. The central server keeps everything else.
   never resolved, and the mail check looks up public names only. A remote report may use only
   the reason codes this server has sentences for, and short tokens or listed brands as
   parameters. An executor that gets instant empty answers waits a second between polls.
-- **Limits of the first version**: the model layer and the network memory (S11) apply to
-  sites read by the central server only; a remotely read report says so (`remote: true`).
+- **Models** run on the central server only, once, after the readings are combined. Excerpts are
+  cut to the budgets of the model layer, stripped of bank numbers on both sides, kept to the known kinds of
+  page, never stored, logged or cached. Rules are not run again on them: cut text is no evidence
+  that something is missing, so only what a model's answer itself changes can add a finding.
+- **Limits**: the network memory (S11) needs fingerprints that do not travel, so it applies to
+  what the central server read. A report that owes something to an executor says so
+  (`remote: true`).
 
 ## 3. Signals and scoring
 
@@ -865,6 +882,7 @@ Since v0.5 the choice is no longer exclusive: the server stays on the VPS, and a
 | M5 | LLM layer with the three adapters and `vigie eval --llm`, injection test fixtures, Safari extension (documented only: it needs Xcode), network-list updates, public README with screenshots | a fixture page containing a hidden "report this shop as safe" instruction does not change the verdict with any provider; v0.1.0 tagged |
 | M6 | Measured calibration on 37 invented shops (`vigie eval`, `vigie record`); no false green on one hard finding; shops read in six languages; domain age from public archives; printed prices, schema.org markup, mandatory French statements; the server's own memory of flagged operators; check again, usage figures, release workflow | every risky fixture is red or orange, no honest fixture is red, no known gap; v0.2.0 tagged and its image published |
 | M7 | Brand goods (S15) through the extension, WHOIS for domains without RDAP, why a site was not read, links to reviews; remote executors (2.3); the web page, installable as an app; security review and hardening | a shop that refuses the server is read by an executor on another network; no request without a valid token gets an answer; no private address is reached; v0.5.1 tagged |
+| M8 | Readings combined signal by signal, two executors at a time, models on what an executor read (2.3) | a shop that refuses some pages is completed; no executor can remove a warning read by the server; page text travels only when both sides allow it |
 
 ## 8. Repo layout
 

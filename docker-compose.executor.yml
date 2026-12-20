@@ -30,6 +30,10 @@ services:
       # nothing tells from a shop's. "on" only on a network where that is
       # not true.
       VIGIE_EXECUTOR_IPV6: "${VIGIE_EXECUTOR_IPV6:-off}"
+      # "on" lets the central server ask for the start of the text of the
+      # shop's public pages, for its own models. Off, page content never
+      # leaves this machine: reports hold codes and numbers.
+      VIGIE_EXECUTOR_EXCERPTS: "${VIGIE_EXECUTOR_EXCERPTS:-off}"
       VIGIE_SMTP_PROBE: "${VIGIE_SMTP_PROBE:-off}"
       VIGIE_SMTP_HELO: "${VIGIE_SMTP_HELO:-}"
       VIGIE_SMTP_MAIL_FROM: "${VIGIE_SMTP_MAIL_FROM:-}"

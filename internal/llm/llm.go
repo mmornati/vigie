@@ -127,16 +127,30 @@ func NewDocument(budgets map[string]int, sections ...Section) Document {
 			continue
 		}
 		if len(text) > limit {
-			text = text[:limit]
-			for !utf8.ValidString(text) {
-				text = text[:len(text)-1]
-			}
+			text = cut(text, limit)
 			doc.Truncated = true
 		}
 		total += len(text)
 		doc.Sections = append(doc.Sections, Section{Name: s.Name, Text: text})
 	}
 	return doc
+}
+
+// cut shortens text to limit bytes, on a character boundary.
+func cut(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
+}
+
+// Excerpt is the start of a page as a Document would carry it: at most limit
+// bytes, bank account and card numbers replaced by a fixed mark.
+func Excerpt(text string, limit int) string {
+	return cut(maskBankNumbers(strings.TrimSpace(text)), limit)
 }
 
 // Empty reports whether there is nothing to send.

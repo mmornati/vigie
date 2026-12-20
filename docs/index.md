@@ -24,8 +24,8 @@ server's own page or reaches it from where they already are.
 1. You send the **address of the site** and your token. Never the page content; the extension adds
    only the title and brand of the product on screen.
 2. Vigie reads the shop's public pages through a guarded fetcher, and asks the domain registry and the
-   company registers. If the shop refuses the server, a [remote executor](ARCHITECTURE.md) on another
-   network can read it instead.
+   company registers. If the shop refuses the server, entirely or for some pages,
+   [remote executors](ARCHITECTURE.md) on other networks can read what is missing.
 3. **Fourteen signals** each end as a hit, a clear or an unknown. Plain code turns them into a score and a
    verdict. Unknown lowers coverage; a shop that could not be checked enough is never green.
 4. Optionally, a model answers narrow questions about the pages. It may add a reason for suspicion and can

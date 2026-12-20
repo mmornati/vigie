@@ -39,11 +39,11 @@ An executor sits inside your network, so it has rules of its own.
 | It is used to reach your devices | The guard above. It also reads over IPv4 only, because the devices of a home have public IPv6 addresses |
 | It is pointed at your router through your public address | `VIGIE_DENY_IPS`: the executor does not start without it |
 | A page learns which local names exist | Public DNS resolvers in the container, and no lookup of names that are not public |
-| It sends out what it read | A report holds codes and numbers; page content and error texts never leave it |
+| It sends out what it read | A report holds codes and numbers; error texts never leave it. Page text leaves it only if you set `VIGIE_EXECUTOR_EXCERPTS=on`: the start of the public pages of the shop, read through the same guard, without bank numbers |
 | It is made to run something | One order exists, "read this address". It runs no command and writes no file |
 | Its token leaks | HTTPS is required, redirects are not followed, the token is never logged. Stolen, it can only take work and return reports |
 | It is flooded | 120 sites an hour whatever it is asked, two at a time, limits on memory, processor and processes |
-| It lies | The central server accepts only the shape and the codes it knows, and computes the verdict itself |
+| It lies | The central server accepts only the shape and the codes it knows, and computes the verdict itself. It cannot remove a warning the server read in the pages |
 
 The container runs without privileges, on a read-only system, on a network of its own.
 
@@ -64,7 +64,9 @@ and how many sites it read, never which ones.
 - **A personal token is a password.** Whoever holds it can use the server within its limits. Revoke it with
   `vigie token revoke <id>`.
 - **An executor's token can falsify results** for the sites the central server could not read, until it is
-  revoked: the server has no second source for them.
+  revoked: the server has no second source for them. On a site the server read in part, it can also claim to
+  have found something the server reports as missing. With excerpts on, it can give false text to the models,
+  which may add a reason for suspicion and never remove one.
 - **A home address that changes** must be updated in `VIGIE_DENY_IPS`, otherwise the new one is not protected.
 - **The limit on wrong tokens needs the visitor's real address.** Behind Cloudflare or another proxy chain,
   see [Deployment](DEPLOY.md#behind-cloudflare). It protects the server's load; a token cannot be guessed

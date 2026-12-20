@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mmornati/vigie/internal/auth"
+	"github.com/mmornati/vigie/internal/check"
 	"github.com/mmornati/vigie/internal/executor"
 )
 
@@ -45,8 +46,9 @@ func (a *api) seen(r *http.Request, id string) {
 	_ = a.ExecutorLog.ExecutorSeen(context.WithoutCancel(r.Context()), id, version, a.Now())
 }
 
-// maxResultBytes caps a report sent back by an executor.
-const maxResultBytes = 128 << 10
+// maxResultBytes caps a report sent back by an executor, page excerpts
+// included.
+const maxResultBytes = 256 << 10
 
 // executorID authenticates an executor, counting failures like the check
 // endpoint does. It answers the request itself when it returns false.
@@ -118,7 +120,7 @@ func (a *api) handleExecutorResult(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	if !a.Executors.Finish(id, res.ID, res.Report) {
+	if !a.Executors.Finish(id, res.ID, check.RemoteRead{Report: res.Report, Pages: res.Pages}) {
 		writeError(w, http.StatusNotFound, "unknown_job")
 		return
 	}

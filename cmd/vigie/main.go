@@ -154,15 +154,18 @@ func executorCmd() int {
 	}
 	// The keys of the models stay on the central server.
 	c.Decider, c.Extractor, c.Summariser, c.Remote = nil, nil, nil, nil
+	// Page text leaves this network only if its owner says so.
+	excerpts := os.Getenv("VIGIE_EXECUTOR_EXCERPTS") == "on"
+	c.KeepPages = excerpts
 	client, err := executor.NewClient(os.Getenv("VIGIE_CENTRAL_URL"), strings.TrimSpace(os.Getenv("VIGIE_EXECUTOR_TOKEN")), c.Check, log)
 	if err != nil {
 		log.Error("invalid configuration", "error", err.Error())
 		return 2
 	}
-	client.Version = version
+	client.Version, client.Excerpts = version, excerpts
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs), "ipv4_only", cfg.IPv4Only)
+	log.Info("starting executor", "version", version, "smtp_probe", cfg.SMTPProbe, "deny_ips", len(cfg.DenyIPs), "ipv4_only", cfg.IPv4Only, "excerpts", excerpts)
 	client.Run(ctx)
 	return 0
 }

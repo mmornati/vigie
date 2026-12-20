@@ -73,11 +73,11 @@ step "Vigie reads the shop, carefully" {
 }
 
 step "Optional: a reader on another network" {
-  desc "Some shops refuse the addresses of hosting providers. An executor at home can read them instead. It calls the server, never the reverse, and it cannot reach the devices around it."
+  desc "Some shops refuse the addresses of hosting providers. Executors at home, two at a time, can read what is missing. They call the server, never the reverse, and cannot reach the devices around them."
   state home [color: orange]
   animate exec --> api : "Any work for me?" [color: orange, icon: key, desc: "An outgoing connection, with a token of its own kind. No port is opened."]
   animate exec <-> shop : "The same public pages" [color: orange, desc: "Same guard, same limits, another address"]
-  animate exec --> api : "States, codes and numbers" [color: orange, desc: "Never page content. The server checks each field and scores it itself."]
+  animate exec --> api : "States, codes and numbers" [color: orange, desc: "Combined with what the server read, signal by signal. Page text only if its owner allows it."]
 }
 
 step "Fourteen signals, one score" {

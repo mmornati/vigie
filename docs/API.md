@@ -85,7 +85,8 @@ The sentence is also the third line of `text`.
 `cached` and `checked_at` say whether the answer came from the cache and when the site was read: a client
 can show the age of what it displays.
 
-A report with `"remote": true` was read by a remote executor because this server could not read the site.
+A report with `"remote": true` was read by a remote executor, or completed by one, because this server could
+not read all of the site.
 
 ## The web page
 
@@ -97,8 +98,10 @@ list of files is served. The page has a web app manifest, so it can be installed
 
 `POST /v1/executor/poll` and `POST /v1/executor/result` are for remote executors (`vigie executor`), not for
 clients. They take an executor token (`vx_…`), which the check endpoint refuses, and refuse a person's
-token. A poll is answered with `{"id": "…", "url": "…"}` or, after 25 seconds without work, with `204`. A
-result is `{"id": "…", "report": {…}}`, or `{"id": "…"}` when the check failed; `404 unknown_job` when the
+token. A poll is answered with `{"id": "…", "url": "…"}`, with `"excerpts": true` when the server has
+models to ask, or, after 25 seconds without work, with `204`. A
+result is `{"id": "…", "report": {…}}`, or `{"id": "…"}` when the check failed. An executor
+whose owner allows it adds `"pages"`, the start of the text of each page, when asked; `404 unknown_job` when the
 job was not given to that executor. See [Deployment](DEPLOY.md#optional-a-remote-executor).
 
 ## `GET /healthz`

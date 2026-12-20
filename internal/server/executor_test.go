@@ -113,7 +113,7 @@ func TestAnExecutorTakesAJobAndReturnsItsReport(t *testing.T) {
 	var asked atomic.Value
 	client, err := executor.NewClient(srv.URL, execToken, func(_ context.Context, rawURL string) (*check.Report, error) {
 		asked.Store(rawURL)
-		return &check.Report{Domain: "shop.example.com", Reachable: true, Platform: "shopify"}, nil
+		return &check.Report{Domain: "shop.example.com", Reachable: true, Platform: "shopify", Pages: map[string]string{"home": "text of the page"}}, nil
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -131,9 +131,15 @@ func TestAnExecutorTakesAJobAndReturnsItsReport(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	rep, err := hub.Do(context.Background(), "https://shop.example.com/products/x")
-	if err != nil {
-		t.Fatal(err)
+	reads, err := hub.Do(context.Background(), "https://shop.example.com/products/x", true)
+	if err != nil || len(reads) != 1 {
+		t.Fatal(len(reads), err)
+	}
+	rep := reads[0].Report
+	// The server asked for page text; the owner of this executor did not
+	// allow it.
+	if len(reads[0].Pages) != 0 || rep.Pages != nil {
+		t.Errorf("page text left the executor without its owner's word: %v", reads[0].Pages)
 	}
 	if rep.Domain != "shop.example.com" || rep.Platform != "shopify" || asked.Load() != "https://shop.example.com/products/x" {
 		t.Errorf("report %+v, asked %v", rep, asked.Load())
@@ -152,5 +158,32 @@ func TestAnExecutorTakesAJobAndReturnsItsReport(t *testing.T) {
 			t.Fatalf("status noted: seen=%d version=%q jobs=%v", seen, version, jobs)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// With its owner's word, an executor sends page text, and only when asked.
+func TestAnExecutorSendsPageTextWhenAllowedAndAsked(t *testing.T) {
+	hub, srv := executorServer(t)
+	client, err := executor.NewClient(srv.URL, execToken, func(context.Context, string) (*check.Report, error) {
+		return &check.Report{Reachable: true, Pages: map[string]string{"home": "text of the page"}}, nil
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Excerpts = true
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { client.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	for deadline := time.Now().Add(5 * time.Second); !hub.Available(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the executor never asked for work")
+		}
+	}
+	for asked, want := range map[bool]string{true: "text of the page", false: ""} {
+		reads, err := hub.Do(context.Background(), "https://shop.example.com/", asked)
+		if err != nil || len(reads) != 1 || reads[0].Pages["home"] != want {
+			t.Errorf("asked=%v: %+v %v", asked, reads, err)
+		}
 	}
 }

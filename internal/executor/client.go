@@ -32,6 +32,9 @@ type Result struct {
 	ID string `json:"id"`
 	// Report is absent when the check could not be run.
 	Report *check.Report `json:"report,omitempty"`
+	// Pages is the start of the text of the pages read, by kind, when the
+	// job asked for it and this executor's owner allows it.
+	Pages map[string]string `json:"pages,omitempty"`
 }
 
 const (
@@ -52,6 +55,9 @@ type Client struct {
 	// Check reads a shop; it must apply the address policy itself.
 	Check func(ctx context.Context, rawURL string) (*check.Report, error)
 	Log   *slog.Logger
+	// Excerpts allows page text to be sent to the central server when it
+	// asks for it. Off, a report is codes and numbers only.
+	Excerpts bool
 	// Version is the version this executor runs, told to the central
 	// server so that its operator can see a mismatch.
 	Version string
@@ -139,6 +145,9 @@ func (c *Client) work(ctx context.Context) {
 			cancel()
 			if cerr == nil {
 				res.Report = rep
+				if c.Excerpts && job.Excerpts && rep != nil {
+					res.Pages = rep.Pages
+				}
 			}
 		}
 		// What was read is not logged: the outcome and the time are.

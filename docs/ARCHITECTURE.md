@@ -36,14 +36,33 @@ Vigie is one program. The same binary is the server, the optional remote executo
 2. The server authenticates the token before it looks at anything else, then answers from its cache when it
    read this site recently.
 3. Otherwise it reads the shop's public pages through the guarded fetcher, and asks the registries.
-4. If the shop did not let the server read it (some refuse the addresses of hosting providers), and an
-   executor asked for work in the last 50 seconds, the server gives it the address. The executor reads the
-   site from its own network and returns a report: states, reason codes and numbers, never page content.
-5. The server checks that report field by field, then computes the score and the verdict itself.
-6. The client shows the verdict, the score, the coverage and the reasons.
+4. If the shop did not let the server read it, or refused some of its pages (some refuse the addresses of
+   hosting providers), the server gives the address to its executors, two at a time when there are several.
+   Each reads the site from its own network and returns a report: states, reason codes and numbers.
+5. The server checks those reports field by field and [combines](#several-readings-of-one-site) them with
+   what it read itself.
+6. If you enabled models, the server asks them once, then computes the score and the verdict.
+7. The client shows the verdict, the score, the coverage and the reasons.
 
-A report read by an executor says `"remote": true`. The model layer and the [known networks](NETWORKS.md)
-apply only to sites the central server read itself.
+A report that owes something to an executor says `"remote": true`. The [known networks](NETWORKS.md) apply
+only to what the central server read itself.
+
+## Several readings of one site
+
+Readings are combined signal by signal, not averaged: they follow the same rules and differ only by what each
+could see.
+
+- What one reading found replaces what another could not check.
+- A warning is never softened because another reading did not meet it.
+- One exception: a warning that something is missing (a phone number, a legal notice) gives way to a reading
+  that found it.
+
+The address of a shop does not choose the executor: the first ones to ask for work get it. Add as many as you
+like, each with its own token, on different networks.
+
+Models need text, and an executor sends none by default. With `VIGIE_EXECUTOR_EXCERPTS=on` on the executor, it
+adds the start of the text of the shop's public pages when the server has a model to ask. The text is used for
+that check and not kept.
 
 ## The clients
 

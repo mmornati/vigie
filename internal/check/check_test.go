@@ -915,15 +915,15 @@ func TestRemoteExecutorReadsWhatThisServerCannot(t *testing.T) {
 	if err != nil || !far.Reachable {
 		t.Fatal(err)
 	}
-	wire := func(mutate func(*Report)) func(context.Context, string) (*Report, error) {
-		return func(context.Context, string) (*Report, error) {
+	wire := func(mutate func(*Report)) func(context.Context, string, bool) ([]RemoteRead, error) {
+		return func(context.Context, string, bool) ([]RemoteRead, error) {
 			raw, _ := json.Marshal(far)
 			var rep Report
 			_ = json.Unmarshal(raw, &rep)
 			if mutate != nil {
 				mutate(&rep)
 			}
-			return &rep, nil
+			return []RemoteRead{{Report: &rep}}, nil
 		}
 	}
 
@@ -939,14 +939,14 @@ func TestRemoteExecutorReadsWhatThisServerCannot(t *testing.T) {
 
 	// Without an executor, or with one that fails, the local answer stands.
 	c = newChecker(t, refused())
-	c.Remote = func(context.Context, string) (*Report, error) { return nil, errors.New("none connected") }
+	c.Remote = func(context.Context, string, bool) ([]RemoteRead, error) { return nil, errors.New("none connected") }
 	if rep, _ = c.Check(context.Background(), "https://boutique-fixture.fr/"); rep.Reachable || rep.Remote || rep.Unread != UnreadRefused {
 		t.Errorf("failed executor: %+v", rep)
 	}
 
 	// A page the site says it does not have is not worth a second opinion.
 	c = newChecker(t, &fakeWeb{routes: map[string]route{}})
-	c.Remote = func(context.Context, string) (*Report, error) {
+	c.Remote = func(context.Context, string, bool) ([]RemoteRead, error) {
 		t.Error("the executor was asked about a missing page")
 		return nil, errors.New("x")
 	}
@@ -954,7 +954,7 @@ func TestRemoteExecutorReadsWhatThisServerCannot(t *testing.T) {
 
 	// A site that was read here is never sent away.
 	c = newChecker(t, shellNL())
-	c.Remote = func(context.Context, string) (*Report, error) {
+	c.Remote = func(context.Context, string, bool) ([]RemoteRead, error) {
 		t.Error("the executor was asked about a site read locally")
 		return nil, errors.New("x")
 	}

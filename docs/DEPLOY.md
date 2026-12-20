@@ -99,11 +99,20 @@ instance) reads those sites for the central server. It opens no port: it calls t
    0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.5.1
    ```
 
-   To keep the settings, put the four variables in a `.env` file next to the compose file instead, readable by
+   To keep the settings, put the variables in a `.env` file next to the compose file instead, readable by
    you alone (`chmod 600 .env`): the token then stays out of your shell's history.
 
    An executor is `connected` when it asked for work in the last minute, `silent for …` otherwise. A version
    that differs from the server's is flagged. `vigie stats` counts the sites "read by a remote executor".
+
+You can run several, each with its own token and on its own network. Up to two read a site at the same time
+and their findings are [combined](ARCHITECTURE.md#several-readings-of-one-site). Two executors that share a
+token count as one.
+
+If the central server uses [models](#optional-model-layer), they say nothing of the sites an executor read,
+because it sends no page text. `VIGIE_EXECUTOR_EXCERPTS=on` on the executor changes that: it then sends the
+start of the text of the shop's public pages when the server asks. The text goes to the model provider you
+configured, as it does for the sites the server reads itself.
 
 What to know before running one at home:
 

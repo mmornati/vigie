@@ -81,7 +81,7 @@ One program, in two roles:
 
 - **The central server** holds everything: the API, the web page, the tokens, the cache, the scoring.
 - **A remote executor** is optional. Some shops refuse the addresses of hosting providers; an executor on
-  another network, a home server for instance, reads those for the server. It calls the server, opens no port,
+  another network, a home server for instance, reads what the server could not. It calls the server, opens no port,
   keeps no data, and never decides the verdict.
 
 [Architecture](docs/ARCHITECTURE.md) shows the parts and the life of a check.

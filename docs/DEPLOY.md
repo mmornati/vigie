@@ -90,7 +90,7 @@ instance) reads those sites for the central server. It opens no port: it calls t
 2. On the other machine, with `docker-compose.executor.yml` from this repository:
 
    ```bash
-   VIGIE_VERSION=0.5.1 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7,2001:db8:1234:5600::/56" docker compose -f docker-compose.executor.yml up -d
+   VIGIE_VERSION=0.6.0 VIGIE_CENTRAL_URL=https://vigie.example VIGIE_EXECUTOR_TOKEN=vx_… VIGIE_DENY_IPS="198.51.100.7,2001:db8:1234:5600::/56" docker compose -f docker-compose.executor.yml up -d
    ```
 
 3. On the central server, `vigie executors` shows whether it is there:
@@ -100,7 +100,7 @@ instance) reads those sites for the central server. It opens no port: it calls t
    ```
 
    ```text
-   0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.5.1
+   0a1b2c3d  home                  connected  sites read 12, failed 0  version v0.6.0
    ```
 
    To keep the settings, put the variables in a `.env` file next to the compose file instead, readable by

@@ -177,6 +177,13 @@ A provider is a protocol, not a vendor. A decision model such as Jev is reached 
 (`https://openrouter.ai/api`, model `typesafe/jev-1.14`). `openai` is any Chat Completions
 server, hosted or local (`http://ollama:11434/v1`).
 
+A router over free model tiers (for example [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi))
+is also an `openai` server. Use its `auto` model: one check can exceed a free tier's tokens per minute,
+and a pinned model then answers HTTP 429 where `auto` moves to another provider. Some answers take
+over 20 seconds, so set `VIGIE_LLM_MODE=background` and `VIGIE_LLM_TIMEOUT=90`. Leave
+`VIGIE_LLM_SUMMARY` off unless you have read what the models write: small ones make mistakes in French.
+The page text goes to whichever free provider answers, under that provider's terms.
+
 Keys are secrets: set them in Coolify's environment (or an untracked `.env`), never in the
 compose file. Plain `http` is accepted only towards a local host. A failed model call is logged
 with its HTTP status and leaves the rule-based result unchanged.

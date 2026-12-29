@@ -40,6 +40,9 @@ services:
       VIGIE_EXTRACT_API_KEY: "${VIGIE_EXTRACT_API_KEY:-}"
       VIGIE_LLM_SUMMARY: "${VIGIE_LLM_SUMMARY:-off}"
       VIGIE_LLM_MODE: "${VIGIE_LLM_MODE:-sync}"
+      VIGIE_LLM_TIMEOUT: "${VIGIE_LLM_TIMEOUT:-}"
+      VIGIE_LLM_MAX_CALLS_PER_DAY: "${VIGIE_LLM_MAX_CALLS_PER_DAY:-}"
+      VIGIE_DECIDE_THRESHOLD: "${VIGIE_DECIDE_THRESHOLD:-}"
     volumes:
       # Tokens (hashed) and the result cache. The only writable path.
       - vigie-data:/data
